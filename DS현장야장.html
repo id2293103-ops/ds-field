@@ -87,7 +87,7 @@ const KC={wall:['#343a40','#868e96','#795548','#495057'],col:['#e03131','#c2255c
 const HINT={mem:'위에서 색 고르고: 톡 = 기둥, 긋기 = 보·벽 (위에서 보|벽|트러스|파라펫 · 규격 고름) · 한 획 = 한 부재 (둥글게 그으면 곡선) · 가로·세로(5° 안)는 곧게, 사선은 그은 각도대로, 길이는 0.1 m 단위 · 기둥·끝에 펜을 0.4초쯤 대고 있으면 × 로 잡힘 → 옮기면 그 가로·세로 줄에 점선으로 맞춰 줌 · 잡은 기둥에서 보 위로 옮기면 「기둥에서 ○ m」(0.1 m 단위) · 기둥 규격 다르면 다른 색으로 · 찍힌 기둥 다시 톡 = 90° · S펜 옆 버튼 = 지우개',
   dim:'부재 톡 = 길이 고치기 (그 부재 끝의 기둥 줄이 옮겨짐) · 바깥 치수 숫자 톡 = 그 간격 고치기 · 부재 옆에 숫자를 써도 됨 · 치수는 최외곽에 자동 (기둥 줄, 없으면 벽 줄) · 부재 길이는 부재 가운데 (사선도) · 단위 m (6000 = 6)',
   memo:'자유 메모 (실명·Mirror·특기사항 등 — PDF·캐드 도면에 그린 그대로 들어감)',mark:'조사 종류 고르고 위치 톡 → 바로 카메라 (찍은 사진은 그 표시 옆에)',photo:'사진 찍을 위치 톡 → 카메라',del:'지울 것을 톡 또는 문지르기',
-  sel:'톡 = 선택 (같은 곳 또 톡 = 밑에 겹친 부재) · 벽·보를 고르면 [＋위에 보]·[＋파라펫] · 끌어서 옮기기 · 선 끝 동그라미 끌기 = 늘이기/줄이기 · ◇ 끌기 = 곡선으로 휘기 · 아래 색 버튼 = 규격 바꾸기 · 기둥을 옮기면 붙은 선도 따라옴',
+  sel:'톡 = 선택 (같은 곳 또 톡 = 밑에 겹친 부재) · 빈 곳에서 둘러치기 = 올가미 (걸린 것 함께 옮기기·복사·지우기, 다른 층 탭에서 붙이기) · 벽·보를 고르면 [＋위에 보]·[＋파라펫] · 끌어서 옮기기 · 선 끝 동그라미 끌기 = 늘이기/줄이기 · ◇ 끌기 = 곡선으로 휘기 · 아래 색 버튼 = 규격 바꾸기 · 기둥을 옮기면 붙은 선도 따라옴',
   area:'위에서 고르고, 한 모서리에서 반대쪽 모서리로 끌기 = 네모로 들어감 (0.1 m 단위 · 기둥·벽에 붙음 · 사선 벽 위에서 시작하면 그 벽 방향) · 계단은 시작한 쪽이 아래, 긴 쪽으로 올라감 · 그리고 나면 위 선택 줄에서 방향·단수·크기 고침 · 있는 것 톡 = 다시 고르기 · 부재로 돌아가기 = ✏ 부재',
   bgadj:'배경 맞추기 — 펜·한 손가락으로 끌기 = 이동 · 두 손가락 = 크기·회전'};
 const BEAM_C=['#f5c518','#4dabf7','#9775fa','#3bc9db','#ff8787','#69db7c','#a9743b','#2b8a7e','#e599f7','#c9a227'];
@@ -191,9 +191,9 @@ function render(c,p,z,ox,oy){const u=1/z,WB=wallBeams(p),PO=paraOn(p);c.save();c
   p.photos.forEach(q=>{c.font=`${18*u}px sans-serif`;c.fillText('📷',q.x,q.y);c.fillStyle='#e8590c';c.font=`bold ${11*u}px sans-serif`;c.fillText('P'+q.no,q.x,q.y+15*u);});}
   if(showMk&&p.type==='plan'){const M=markMap().m;c.font=`bold ${14*u}px sans-serif`;   /* 부재명 C1·G1·B1·W1 */
     p.cols.forEach(q=>{const t=M.get(q);if(!t)return;const G=colGeom(q),r=Math.max(Math.max(G.w,G.h)*GRID/2000,16*u);c.fillStyle='#c92a2a';c.textAlign='left';c.textBaseline='bottom';c.fillText(t,q.x+r+2*u,q.y-r);});
-    c.textAlign='center';c.textBaseline='middle';p.hl.forEach(s=>{const t=M.get(s);if(!t)return;const N=sideOf(s),O=PO.get(s),A=isPa(s),o=(A?[18,32,46][O.n]:(WB.has(s)?27:12)+(O?5:0))*u;   /* 벽 위 보·파라펫 이름은 벽 이름 바깥 줄에 */
+    c.textAlign='center';c.textBaseline='middle';c.strokeStyle='#fff';c.lineWidth=3*u;const ft=(t,x,y)=>{c.strokeText(t,x,y);c.fillText(t,x,y);};p.hl.forEach(s=>{const t=M.get(s);if(!t)return;const N=sideOf(s),O=PO.get(s),A=isPa(s),o=(A?[18,32,46][O.n]:(WB.has(s)?27:12)+(O?5:0))*u;   /* 벽 위 보·파라펫 이름은 벽 이름 바깥 줄에 */
       c.fillStyle=t[0]==='B'?'#1864ab':'#1d2733';const am=arcMid(s),v=Math.abs(N[0])>.7;c.textAlign=v?'left':'center';   /* 세로 부재는 오른쪽에서 시작 (선에 안 겹치게), 벽 위 보는 벽 이름 밑 줄 */
-      if(v)c.fillText(t,am[0]+(O?14:10)*u,am[1]+(A?O.n*15:WB.has(s)?15:0)*u);else c.fillText(t,am[0]+N[0]*o,am[1]+N[1]*o);});}
+      if(v)ft(t,am[0]+(O?14:10)*u,am[1]+(A?O.n*15:WB.has(s)?15:0)*u);else ft(t,am[0]+N[0]*o,am[1]+N[1]*o);});}
   c.restore();}
 /* 아래층 (예: 2F 쪽이면 1F 쪽) — 흐린 회색으로 밑에 깔고, 기둥은 그 자리에 붙음 */
 function belowPage(p){if(!p||p.type!=='plan')return null;const f=pageFl(p);if(!f.length)return null;const lo=Math.min(...f.map(lvl));let best=null,bv=-1e9;
@@ -207,7 +207,7 @@ function draw(over){g.setTransform(dpr,0,0,dpr,0,0);const W=cv.clientWidth,H=cv.
   bgDraw(g,pg(),V.z,V.ox,V.oy);
   const st=GRID*V.z;if(st>=7){g.strokeStyle=gridSnap?'#c9d4e0':'#e9eef4';g.lineWidth=1;g.beginPath();for(let x=V.ox%st;x<W;x+=st){g.moveTo(x,0);g.lineTo(x,H);}for(let y=V.oy%st;y<H;y+=st){g.moveTo(0,y);g.lineTo(W,y);}g.stroke();}
   const gb=ghostPg();if(gb)ghostDraw(gb);
-  render(g,pg(),V.z,V.ox,V.oy);selDraw();if(!act&&hov){hoverDraw();guideDraw();}else if(act&&act.drag)guideDraw();
+  render(g,pg(),V.z,V.ox,V.oy);selDraw();grpDraw();if(!act&&hov){hoverDraw();guideDraw();}else if(act&&act.drag)guideDraw();
   if(inkBuf.length){g.strokeStyle='#1c7ed6';g.lineWidth=2.4;g.lineCap='round';inkBuf.forEach(s=>{g.beginPath();s.forEach((w,i)=>{const x=w[0]*V.z+V.ox,y=w[1]*V.z+V.oy;i?g.lineTo(x,y):g.moveTo(x,y);});if(s.length===1)g.lineTo(s[0][0]*V.z+V.ox+.5,s[0][1]*V.z+V.oy);g.stroke();});}
   if(over)over();}
 
@@ -429,6 +429,29 @@ function eraseHl(p,q,tol){const i=hlAt(q,p,tol)[0];if(i==null)return false;mod()
 function erase(q,dn){const p=pg(),tol=26/V.z,hit=(arr,f)=>{const i=arr.findIndex(f);if(i<0)return false;mod();arr.splice(i,1);return true;};
   return hit(p.marks,m=>Math.hypot(m.x-q[0],m.y-q[1])<tol)||hit(p.photos,m=>Math.hypot(m.x-q[0],m.y-q[1])<tol)||hit(p.cols,c=>Math.hypot(c.x-q[0],c.y-q[1])<tol)||
     eraseHl(p,q,tol)||hit(p.dims,d=>segDist(q,d.a,d.b)<tol)||hit(p.pen,s=>s.pts.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<tol))||(dn&&hit(p.areas,a=>inAr(q,a)));}   /* 계단·캐노피는 대는 순간에만 (안쪽을 문지르다 지워지지 않게) */
+/* ══ ⭕ 올가미: ☝ 선택에서 빈 곳부터 끌어 둘러치기 (또는 [⭕ 올가미] 켜고) → 걸린 기둥·부재·계단을 함께 옮기기·복사·지우기 ══
+   grp = {it:[[종류, 부재]…]} 는 지금 쪽의 실제 부재를 가리킴 · clip = 복사해 둔 것 (다른 쪽·층에도 붙임) */
+let grp=null,clip=null,lasso=false;
+const segX=(a,b,c,d)=>{const o=(p,q,r)=>Math.sign((q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]));return o(a,b,c)*o(a,b,d)<0&&o(c,d,a)*o(c,d,b)<0;};
+const inLoop=(q,L)=>{let r=false;for(let i=0,j=L.length-1;i<L.length;j=i++){const a=L[i],b=L[j];if((a[1]>q[1])!==(b[1]>q[1])&&q[0]<(b[0]-a[0])*(q[1]-a[1])/(b[1]-a[1])+a[0])r=!r;}return r;};
+/* 걸린 것: 둘러친 안에 조금이라도 들거나 올가미 선이 스친 것 */
+function lassoHit(p,L){const hit=(P,cl)=>P.some(q=>inLoop(q,L))||L.some((a,i)=>{const b=L[(i+1)%L.length];return P.some((q,j)=>(cl||j+1<P.length)&&segX(a,b,q,P[(j+1)%P.length]));});
+  return p.cols.filter(c=>{const G=colGeom(c),w=G.w*GRID/2000,h=G.h*GRID/2000;return hit([[c.x-w,c.y-h],[c.x+w,c.y-h],[c.x+w,c.y+h],[c.x-w,c.y+h],[c.x-w,c.y-h]]);}).map(o=>['cols',o]).concat(p.hl.filter(s=>hit(sPts(s))).map(o=>['hl',o]),p.areas.filter(a=>hit(a.pts,1)).map(o=>['areas',o]));}
+const itPts=([k,o])=>k==='cols'?[[o.x,o.y]]:k==='hl'?sPts(o):o.pts,grpBox=()=>{const b=bbox([grp.it.flatMap(itPts)]),e=18/V.z;return[b.x0-e,b.y0-e,b.x1+e,b.y1+e];};
+const inGrp=q=>{if(!grp)return false;const b=grpBox();return q[0]>=b[0]&&q[0]<=b[2]&&q[1]>=b[1]&&q[1]<=b[3];};
+const grpTxt=L=>{const n={};L.forEach(([k,o])=>{const t=k==='cols'?'기둥':k==='areas'?o.k==='C'?'캐노피':'계단':KIND[pal(o.p).kind];n[t]=(n[t]||0)+1;});return Object.entries(n).map(x=>x.join(' ')).join(' · ');};
+/* 함께 옮기기: 한 점이 다른 기둥·끝에 닿으면 거기에, 아니면 가로·세로 곧게 + 0.1 m 단위 · 밖에 남은 부재의 끝은 안 따라옴 */
+function grpMove(a,dl){const p=pg(),S=new Set(grp.it.map(x=>x[1])),oth=nodes({cols:p.cols.filter(c=>!S.has(c)),hl:p.hl.filter(s=>!S.has(s)),areas:p.areas.filter(s=>!S.has(s))}),gb=ghostPg();if(gb)oth.push(...nodes({cols:gb.cols,hl:[],areas:gb.areas}));let bd=SNAP/V.z,d=null;   /* 아래층 기둥에도 붙음 */
+  a.org.forEach(([k,o])=>(k==='cols'?[[o.x,o.y]]:o.pts).forEach(q=>oth.forEach(n=>{const e=[n[0]-q[0],n[1]-q[1]],h=Math.hypot(e[0]-dl[0],e[1]-dl[1]);if(h<bd){bd=h;d=e;}})));
+  if(!d){const[b,h,v]=polar([0,0],dl);d=h||v?b:dl.map(x=>Math.round(x/4)*4);}grp.it.forEach(([k,o],i)=>{const O=a.org[i][1];if(k==='cols'){o.x=O.x;o.y=O.y;}else o.pts=O.pts.map(q=>q.slice());mvIt(k,o,d);});a.d=d;}
+function grpDraw(){if(!grp)return;const b=grpBox(),u=1/V.z;g.save();g.translate(V.ox,V.oy);g.scale(V.z,V.z);g.lineCap='round';g.strokeStyle='rgba(28,126,214,.38)';
+  grp.it.forEach(([k,o])=>{g.lineWidth=(k==='areas'?8:22)*u;g.beginPath();if(k==='cols')g.arc(o.x,o.y,15*u,0,7);else if(k==='hl')hlPath(g,o);else{o.pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();}if(k==='cols')g.lineWidth=5*u;g.stroke();});
+  g.strokeStyle='#1c7ed6';g.lineWidth=1.6*u;g.setLineDash([7*u,5*u]);g.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.restore();
+  if(act&&act.d)lenLabel([act.d[0]&&`${act.d[0]>0?'→':'←'} ${fmtM(Math.abs(act.d[0])/GRID)}`,act.d[1]&&`${act.d[1]>0?'↓':'↑'} ${fmtM(Math.abs(act.d[1])/GRID)}`].filter(Boolean).join('  ')+' m',b[0]*V.z+V.ox,b[1]*V.z+V.oy);}
+function paste(){if(!clip)return;const p=pg();if(p.type==='memo')return toast('메모 쪽에는 부재를 못 붙입니다');mod();let out=addItems(p,clip.it),i=0;
+  while(!out.length&&i++<30)out=addItems(p,clip.it,[40*i,40*i]);   /* 같은 쪽 = 제자리에 이미 있음 → 1 m 씩 비켜서 */
+  if(!out.length){undo.pop();return toast('붙일 것이 없습니다 — 다시 복사해 주세요');}grp={it:out};sel=null;tool='sel';save();ui();toast(`${grpTxt(out)} 붙임${i?' — 끌어서 자리를 잡으세요':' (같은 자리)'}${!i&&out.length<clip.it.length?` · 이미 있는 ${clip.it.length-out.length}개는 건너뜀`:''}`);}
+function grpDel(){const S=new Set(grp.it.map(x=>x[1])),p=pg();mod();['cols','hl','areas'].forEach(k=>p[k]=p[k].filter(o=>!S.has(o)));toast(`${grpTxt(grp.it)} 지움 — ↩ 되돌리기로 살림`);grp=null;save();ui();}
 /* ── 선택 도구: 톡 = 선택, 끌기 = 옮기기, 선 끝 끌기 = 늘이기, 색 버튼 = 규격 바꾸기 ── */
 let sel=null;
 const selItem=()=>sel&&(pg()[sel.k]||[])[sel.i];
@@ -478,6 +501,7 @@ function selDraw(){const it=selItem();if(!it)return;const S=q=>[q[0]*V.z+V.ox,q[
   g.restore();}
 function selbar(){const e=$('selbar'),it=selItem();
   if(tool==='bgadj'){e.innerHTML='<span>배경 맞추는 중</span><button data-sb="bgok" class="on">완료</button>';e.style.display='flex';return;}
+  if(tool==='sel'&&(grp||(clip&&!it))){e.innerHTML=(grp?`<span><b>${grpTxt(grp.it)}</b></span><button data-sb="gC" class="on">📋 복사</button>`:`<span>복사해 둔 것: ${grpTxt(clip.it)}</span>`)+(clip?`<button data-sb="gV"${grp?'':' class="on"'}>📋 붙이기</button>`:'')+(grp?'<button data-sb="gX" style="color:#c0392b">🗑</button>':'')+'<button data-sb="gQ">✕</button>';e.style.display='flex';return;}
   if(tool!=='sel'||!it){e.style.display='none';return;}
   const nm={dims:'치수선',marks:'조사 표시',photos:'사진',pen:'메모',areas:AK[it.k]}[sel.k];
   const arB=()=>{const[L,W]=arL(it),I=(k,v,w,ph)=>`<input data-sb="${k}" value="${esc(v)}" placeholder="${ph||''}" autocomplete="off"${k==='aS'?'':' inputmode="decimal"'} style="width:${w}px;height:38px;text-align:center">`;
@@ -491,13 +515,15 @@ $('selbar').onchange=e=>{const ak=e.target.dataset.sb;
   if(e.target.dataset.sb==='len'&&selItem()){const v=normVal(e.target.value);if(v)setLen(pg(),selItem(),+v);return ui();}if(e.target.dataset.sb!=='spec'||!selItem())return;const[kd,s]=e.target.value.split('|');mod();const k=penFor(kd,s);selItem().p=k.id;penId=k.id;save();ui();};
 $('selbar').onclick=e=>{const a=e.target.closest('[data-sb]');if(!a)return;const s=a.dataset.sb,p=pg();
   if(s==='bgok'){tool='mem';save();return ui();}
+  if(s==='gC'){clip={D,it:JSON.parse(JSON.stringify(grp.it))};ui();return toast(`${grpTxt(clip.it)} 복사함 — 다른 층 탭으로 가서 [📋 붙이기] = 같은 자리 · 이 쪽에서 붙이면 옆에`);}
+  if(s==='gV')return paste();if(s==='gX')return grpDel();if(s==='gQ'){if(grp)grp=null;else clip=null;return ui();}
   if(s==='spec'||s==='len'||s==='bow'||/^a[LWSN]$/.test(s))return;
   if(/^a[KRF]$/.test(s)&&selItem()){const a=selItem();mod();if(s==='aK')a.k=a.k==='U'?'I':'U';else if(s==='aR')a.pts.push(a.pts.shift());else a.pts=[a.pts[3],a.pts[2],a.pts[1],a.pts[0]];save();return ui();}   /* 방향 = 꼭짓점 차례 돌리기 · 좌우 = 올라가는 줄 바꾸기 */
   if((s==='wb'||s==='pp')&&selItem()){mod();const kd=s==='wb'?'beam':'para',w=selItem(),k=p.hl.map(h=>pal(h.p)).reverse().find(k=>k.kind===kd)||D.pal.find(k=>k.kind===kd)||penFor(kd,'');const o={p:k.id,pts:w.pts.map(q=>q.slice())};if(w.h)o.h=w.h;p.hl.push(o);   /* 고른 부재 길이 그대로 보·파라펫 (최근에 쓴 규격) */
     sel={k:'hl',i:p.hl.length-1};penId=k.id;penColor=k.c;save();ui();return toast(`${KIND[kd]} ${k.spec||'(규격 없음)'} 얹음 — 규격은 선택 줄에서`);}
   if(s==='x')sel=null;else if(s==='del'&&selItem()){mod();p[sel.k].splice(sel.i,1);sel=null;save();}else if(s==='rot'&&selItem()){mod();selItem().r=selItem().r?0:1;save();}ui();};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){const k=e.key.toLowerCase();if(k==='z'||k==='y'){e.preventDefault();return doUndo(k==='z'&&!e.shiftKey);}}   /* Ctrl+Z · Ctrl+Y */
-  if((e.key==='Delete'||e.key==='Backspace')&&tool==='sel'&&selItem()&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){mod();pg()[sel.k].splice(sel.i,1);sel=null;save();ui();}});
+  if((e.key==='Delete'||e.key==='Backspace')&&tool==='sel'&&(grp||selItem())&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){if(grp)return grpDel();mod();pg()[sel.k].splice(sel.i,1);sel=null;save();ui();}});
 const normVal=s=>{let n=parseFloat(String(s).replace(',','.'));if(!(n>0))return'';if(n>100)n/=1000;return String(Math.round(n*1000)/1000);};   /* 6000 처럼 mm 로 적어도 m 로 */
 
 /* ══ 손글씨 숫자 인식 — $P 점구름 방식(획 순서·방향 무관), 기본 견본 + 내 글씨 견본(학습·고친 것 자동 학습) ══ */
@@ -637,7 +663,9 @@ function hoverDraw(){if(!hov||['memo','photo','mark','bgadj'].includes(tool))ret
       lenLabel(`${dx>=0?'→':'←'} ${Math.abs(dx).toFixed(1)}  ${dy>=0?'↓':'↑'} ${Math.abs(dy).toFixed(1)} m`,...cs);}}}
 function lenLabel(t,x,y){g.save();g.font='bold 15px sans-serif';const w=g.measureText(t).width+14;g.fillStyle='rgba(28,79,214,.92)';g.fillRect(x+16,y-34,w,26);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.fillText(t,x+23,y-21);g.restore();}
 function startAct(){clearTimeout(inkT);if(tool==='del'&&erase(act.a,1)){save();draw();}
-  if(tool==='sel'){const h=hitSel(act.a);act.was=sel;sel=h&&{k:h.k,i:h.i};act.drag=h&&dragStart(h);if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}   /* 고른 부재 규격이 지금 펜 (스포이드) */
+  if(tool==='sel'&&!lasso&&inGrp(act.a)){act.g=1;return;}   /* 고른 묶음 안 = 함께 끌기 (톡이면 뗄 때 하나 선택) */
+  if(tool==='sel'&&lasso){act.las=1;sel=grp=null;return ui();}
+  if(tool==='sel'){grp=null;const h=hitSel(act.a);act.las=!h;act.was=sel;sel=h&&{k:h.k,i:h.i};act.drag=h&&dragStart(h);if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}   /* 고른 부재 규격이 지금 펜 (스포이드) */
   if(tool==='bgadj'&&pg().bg)act.bg0=[pg().bg.x,pg().bg.y];}
 cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
   if(touches.has(e.pointerId)&&!(act&&act.id===e.pointerId)){touches.set(e.pointerId,s);const st=gState();
@@ -650,6 +678,8 @@ cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
   const ce=e.getCoalescedEvents?e.getCoalescedEvents():[];(ce.length?ce:[e]).forEach(c=>act.pts.push(toW(c.offsetX,c.offsetY)));act.e=s;
   const q=act.pts[act.pts.length-1];
   if(tool==='del'){if(erase(q)){save();draw();}return;}
+  if(tool==='sel'&&act.g){const dl=[q[0]-act.a[0],q[1]-act.a[1]];if(!act.org){if(Math.hypot(...dl)*V.z<5)return;mod();act.org=JSON.parse(JSON.stringify(grp.it));}grpMove(act,dl);return draw();}
+  if(tool==='sel'&&act.las)return draw(()=>{g.save();g.strokeStyle='#1c7ed6';g.fillStyle='rgba(28,126,214,.08)';g.lineWidth=2;g.setLineDash([7,5]);g.beginPath();act.pts.forEach((w,i)=>{const x=w[0]*V.z+V.ox,y=w[1]*V.z+V.oy;i?g.lineTo(x,y):g.moveTo(x,y);});g.closePath();g.fill();g.stroke();g.restore();});
   if(tool==='sel'){const o=act.drag;if(o){const dl=[q[0]-act.a[0],q[1]-act.a[1]];if(!o.moved){if(Math.hypot(...dl)*V.z<5)return;mod();o.moved=true;}dragMove(o,dl);draw();}return;}
   if(tool==='bgadj'){const b=pg().bg;if(b&&act.bg0){if(!act.bgm){mod();act.bgm=1;}b.x=r1(act.bg0[0]+q[0]-act.a[0]);b.y=r1(act.bg0[1]+q[1]-act.a[1]);draw();}return;}
   draw(()=>{g.lineCap='round';const path=col=>{g.strokeStyle=col;g.beginPath();act.pts.forEach((w,i)=>{const x=w[0]*V.z+V.ox,y=w[1]*V.z+V.oy;i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();};
@@ -663,10 +693,12 @@ cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
 cv.onpointerup=cv.onpointercancel=e=>{if(touches.has(e.pointerId)){touches.delete(e.pointerId);gPrev=null;if(!touches.size&&gBg){gBg=0;save();}}
   if(!act||act.id!==e.pointerId)return;const a=act;act=null;
   if(a.tool0){tool=a.tool0;save();return ui();}   /* S펜 옆 버튼 지우개 끝 → 원래 도구 */
-  if(e.type==='pointercancel'){draw();return;}
+  if(e.type==='pointercancel'){if(a.org)save();draw();return;}
   const b=a.pts[a.pts.length-1],tap=a.pts.every(q=>Math.hypot(q[0]-a.a[0],q[1]-a.a[1])*V.z<8),k=pal(penId).kind;   /* 톡 = 펜이 거의 안 움직임 (0·8 처럼 제자리로 돌아오는 획은 톡 아님) */
   if(tool==='area')mkArea(a,tap);
   else if(tool==='mem'){if(tap){penId=penAt('col').id;mkCol(a.a);}else{penId=penAt('line').id;mkPoly(a.pts);}}
+  else if(tool==='sel'&&a.g){if(!a.org){grp=null;const h=hitSel(a.a);sel=h&&{k:h.k,i:h.i};if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}}
+  else if(tool==='sel'&&a.las&&!tap){const L=lassoHit(pg(),a.pts);lasso=false;if(L.length)grp={it:L};else toast('걸린 부재가 없습니다 — 부재에 닿게 둘러 주세요');ui();}
   else if(tool==='sel'&&tap&&!a.drag)dimNumTap(a.a);
   else if(tool==='sel'&&tap&&a.was&&a.was.k==='hl'&&sel&&sel.k==='hl'&&!a.drag.moved){const L=hlAt(a.a,pg(),26/V.z),j=L.indexOf(a.was.i);if(j>=0&&L.length>1){sel.i=L[(j+1)%L.length];penId=selItem().p;penColor=pal(penId).c;ui();toast(`밑에 겹친 ${KIND[pal(penId).kind]}을(를) 골랐습니다 — 다시 톡 = 다음 것`);}}   /* 고른 것을 또 톡 = 겹친 다음 부재 */
   else if(tool==='dim'){if(tap&&!nearInk(a.a)){processInk();dimTap(a.a);}else{addInk(a.pts);return;}}
@@ -699,7 +731,8 @@ function ui(){$('site').value=D.site;
   $('sws').innerHTML=[...new Set(COLORS.concat(D.pal.map(k=>k.c)).map(c=>c.toLowerCase()))].map(c=>`<button class="sw${c===penColor.toLowerCase()&&tool==='mem'?' on':''}" data-c="${c}" style="background:${c}"></button>`).join('');curRender();legRender();
   $('tools').innerHTML=TOOLS.map(([t,n])=>`<button data-tool="${t}" class="${t===tool?'on':''}">${n}</button>`).join('');
   const gb=ghostPg();$('hint').firstChild.textContent=HINT[tool]+(gb?` · 흐린 회색 = 아래층 ${flLabel(gb)}`:'');
-  $('bGrid').className=gridSnap?'on':'';if(!selItem())sel=null;selbar();draw();}
+  $('bGrid').className=gridSnap?'on':'';if(!selItem())sel=null;if(tool!=='sel')lasso=false;if(clip&&clip.D!==D)clip=null;if(grp){const p=pg();grp.it=grp.it.filter(([k,o])=>p[k].includes(o));if(tool!=='sel'||!grp.it.length)grp=null;}   /* 되돌리기·쪽 바꾸기·지우기 뒤 없어진 것은 묶음에서 빠짐 */
+  selbar();draw();}
 $('tabs').onclick=e=>{const b=e.target.closest('[data-pg]');if(!b)return;const i=+b.dataset.pg;if(i===P)return pageDlg();processInk();P=i;sel=null;trk=[];if(tool==='bgadj')tool='mem';ui();fit();};
 /* 지금 색: 톡 = 기둥 [규격▾] · 긋기 = [보|벽|트러스] [규격▾] — 찍기 전에 바로 정함 */
 const mkLabel=m=>`${m.t==='SS'?'Ss':m.t==='ETC'?'M':m.t}-${String(m.no).padStart(2,'0')}`;   /* SH-01 — DS-PLAN 과 같은 이름 */
@@ -712,9 +745,10 @@ function curRender(){if(tool==='mark'){$('cur').innerHTML='<b>조사</b>'+Object
   const c=penColor.toLowerCase(),cp=D.pal.find(x=>x.c.toLowerCase()===c&&x.kind==='col'),lp=D.pal.find(x=>x.c.toLowerCase()===c&&x.kind!=='col'),lk=lp?lp.kind:defKind(c);
   const opts=(kind,cur)=>`<option value="">${cur?esc(cur):'규격 ▾'}</option>`+specList(kind).map(s=>`<option${s===cur?' selected':''}>${esc(s)}</option>`).join('')+'<option value="__">직접 입력…</option>';
   $('cur').innerHTML=`<i style="width:14px;height:14px;border-radius:50%;background:${c}"></i><b>톡</b>=기둥<select data-cs="col" style="height:36px;width:104px;${cp&&cp.spec?'':'border:2px solid #e03131'}">${opts('col',cp&&cp.spec)}</select>
-    <b style="margin-left:6px">긋기</b>=${LK.map(k=>`<button data-ck="${k}" class="${k===lk?'on':''}" style="height:36px;min-width:40px;padding:0 6px">${KIND[k]}</button>`).join('')}<select data-cs="line" style="height:36px;width:104px;${lp&&lp.spec?'':'border:2px solid #e03131'}">${opts(lk,lp&&lp.spec)}</select><button data-ta="1" style="height:36px;margin-left:6px">▤ 계단</button>`;}
+    <b style="margin-left:6px">긋기</b>=${LK.map(k=>`<button data-ck="${k}" class="${k===lk?'on':''}" style="height:36px;min-width:40px;padding:0 6px">${KIND[k]}</button>`).join('')}<select data-cs="line" style="height:36px;width:104px;${lp&&lp.spec?'':'border:2px solid #e03131'}">${opts(lk,lp&&lp.spec)}</select>${tool==='sel'?`<button data-la="1" class="${lasso?'on':''}" style="height:36px;margin-left:6px">⭕ 올가미</button>`:'<button data-ta="1" style="height:36px;margin-left:6px">▤ 계단</button>'}`;}
 $('cur').onchange=e=>{const g=e.target.dataset.cs;if(!g)return;const v=e.target.value,k=penAt(g==='col'?'col':'line');if(v==='__')return penDlg(k.id);if(v){mod();k.spec=v;save();}ui();};
 $('cur').onclick=e=>{const ab=e.target.closest('[data-ak]');if(ab){arK=ab.dataset.ak;return ui();}
+  if(e.target.closest('[data-la]')){lasso=!lasso;sel=grp=null;ui();return lasso&&toast('부재를 둘러치세요 — 닿은 것까지 걸립니다');}
   if(e.target.closest('[data-ta]')){processInk();tool='area';sel=null;return ui();}const t=e.target.closest('[data-mt],[data-mp],[data-mh],[data-mz]');if(t){if(t.dataset.mz)return zipPhotos();if(t.dataset.mt)markT=t.dataset.mt;else if(t.dataset.mh)showMarks=!showMarks;else markPhoto=!markPhoto;return ui();}const m=e.target.closest('[data-mc],[data-mw]');if(m){if(m.dataset.mc)memoC=m.dataset.mc;else memoW=+m.dataset.mw;return ui();}const b=e.target.closest('[data-ck]');if(!b)return;mod();const kd=b.dataset.ck;let k=penAt('line',kd);if(k.kind!==kd&&(kd==='para'||k.kind==='para')){k=p0Pen(kd);penColor=k.c;}else k.kind=kd;tool='mem';save();ui();toast(`이 색으로 그으면 ${KIND[k.kind]}`);};
 const p0Pen=kd=>pg().hl.map(h=>pal(h.p)).reverse().find(k=>k.kind===kd)||D.pal.find(k=>k.kind===kd)||penFor(kd,'');   /* 파라펫은 늘 제 색으로 — 보 색을 통째로 파라펫으로 바꾸지 않음 */
 $('sws').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pickColor(b.dataset.c);};$('cCustom').oninput=e=>pickColor(e.target.value);

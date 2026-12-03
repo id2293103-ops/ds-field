@@ -51,7 +51,7 @@ dialog small{color:#5b6b80;font-size:12px}
   <button id="bDn" title="아래층(지하) 추가">＋</button>
   <div id="tabs" style="display:flex;gap:4px"></div>
   <button id="bUp" title="위층 추가">＋</button>
-  <button id="bPgSet">⚙ 쪽</button>
+  <button id="bPgSet">🗂 쪽 관리</button>
   <button id="bAxis">📐 기둥 간격</button>
   <button id="bAddPg">＋입면·메모</button>
   <div class="sep"></div>
@@ -116,7 +116,8 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const lvl=n=>{n=String(n).toUpperCase();let m;if((m=n.match(/^B(\d+)/)))return -(+m[1]);if((m=n.match(/^(\d+)/)))return +m[1];if(/^(R|지붕|옥상)/.test(n))return 1e4;return 5e3;};
 const sortFloors=()=>D.floors.sort((a,b)=>lvl(a.n)-lvl(b.n));
 const pageFl=p=>{const o=D.floors.map(f=>f.n);return(p.fl||[]).filter(n=>o.includes(n)).sort((a,b)=>o.indexOf(a)-o.indexOf(b));};
-function flLabel(p){if(p.type!=='plan')return p.name||'?';const f=pageFl(p);if(!f.length)return p.name||'층?';if(f.length===1)return f[0];
+function flLabel(p){if(p.type!=='plan')return p.name||'?';if(p.t)return p.t;const f=pageFl(p);   /* p.t = 🗂 쪽 관리에서 붙인 이름 */
+  if(!f.length)return p.name||'층?';if(f.length===1)return f[0];
   const o=D.floors.map(x=>x.n),run=o.indexOf(f[f.length-1])-o.indexOf(f[0])===f.length-1;return run?f[0]+'~'+f[f.length-1]:f.join(',');}
 
 /* ── 자동저장: IndexedDB (사진 때문에 localStorage 로는 모자람) ── */
@@ -734,7 +735,7 @@ $('bLeg').onclick=()=>{legOpen=!legOpen;ui();fit();};
 $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(b){processInk();tool=b.dataset.tool;if(tool!=='sel')sel=null;ui();}};
 $('bGrid').onclick=()=>{gridSnap=!gridSnap;try{localStorage.setItem('ds_field_grid',gridSnap?'1':'');}catch(e){}toast(gridSnap?'모눈 맞춤 켬 — 1칸 = 1 m, 0.1 m 단위로 붙음':'모눈 맞춤 끔');ui();};
 $('site').oninput=e=>{D.site=e.target.value;save();};
-$('bUndo').onclick=()=>doUndo();$('bRedo').onclick=()=>doUndo(false);$('bFit').onclick=fit;$('bPgSet').onclick=()=>pageDlg();$('bMenu').onclick=()=>menuDlg();
+$('bUndo').onclick=()=>doUndo();$('bRedo').onclick=()=>doUndo(false);$('bFit').onclick=fit;$('bPgSet').onclick=()=>pagesDlg();$('bMenu').onclick=()=>menuDlg();
 $('bUp').onclick=()=>addFloor(true);$('bDn').onclick=()=>addFloor(false);$('bAxis').onclick=()=>axisDlg();
 
 /* 대충 찍고 나중에 맞추기: 기둥 x(y) 를 줄로 묶음 (0.8 m 안 = 같은 줄) → 줄 사이 경간을 넣으면 그림 전체를 그 치수로 폄 (중간 부재는 비율대로) */
@@ -786,7 +787,7 @@ function addFloor(up){processInk();sortFloors();const lv=D.floors.map(f=>lvl(f.n
   const n=up?(gr.length?Math.max(...gr)+1:1)+'F':'B'+(bs.length+1)+'F',ref=up?D.floors.filter(f=>lvl(f.n)<5e3).pop():D.floors[0];mod();
   if(!D.floors.some(f=>f.n===n))D.floors.push({n,h:ref?ref.h:''});sortFloors();
   const pl=D.pages.map((p,i)=>p.type==='plan'?i:-1).filter(i=>i>=0),at=up?(pl.length?pl[pl.length-1]+1:D.pages.length):(pl.length?pl[0]:0);
-  D.pages.splice(at,0,newPage('plan','',[n]));P=at;sel=null;save();ui();fit();toast(n+' 추가 — '+(ghostPg()?'흐린 회색 = 아래층 · 📐 → ⇩ 아래층 기둥 가져오기':'비슷한 층이면 ⚙ 쪽 → 쪽 복제')+' / 층고는 ☰ → 층고표');}
+  D.pages.splice(at,0,newPage('plan','',[n]));P=at;sel=null;save();ui();fit();toast(n+' 추가 — '+(ghostPg()?'흐린 회색 = 아래층 · 아래층과 비슷하면 🗂 쪽 관리 → 그 층 [복사]':'비슷한 층이면 🗂 쪽 관리 → 복사')+' / 층고는 ☰ → 층고표');}
 const appVer=document.lastModified.replace(/^(\d+\/\d+)\/\d+ (\d+:\d+):\d+$/,'$1 $2');   /* 앱 판 = 서버에 올라간 시각 */
 function menuDlg(){openDlg(`<h3>☰ 메뉴 <span style="font-size:12px;font-weight:400;color:#6b7a8a">앱 판 ${appVer}</span></h3><label>날짜</label><input id="mDate" type="date" value="${esc(D.date)}">
     <div class="row" style="justify-content:flex-start"><button id="mFl">층고표·슬래브</button><button id="mBg">🖼 배경 도면</button><button id="mHw">✍ 글씨 학습</button><button id="mFg">${fingerDraw?'☝ 손가락=그리기 (지금)':'✋ 손가락=화면 이동 (지금)'}</button></div>
@@ -856,7 +857,7 @@ addEventListener('resize',()=>{const w=$('v3w');if(w&&w.style.display!=='none')d
 $('b3d').onclick=open3D;
 /* ── 대화창 ── */
 const dlg=$('dlg');
-function openDlg(html,bind){dlg.onclick=dlg.onchange=null;dlg.innerHTML='<button class="dx" style="float:right;height:36px;min-width:36px;margin:-6px -6px 0 6px" title="닫기">✕</button>'+html;
+function openDlg(html,bind){dlg.onclick=dlg.onchange=null;dlg.style.width='';dlg.innerHTML='<button class="dx" style="float:right;height:36px;min-width:36px;margin:-6px -6px 0 6px" title="닫기">✕</button>'+html;
   dlg.querySelector('.dx').onclick=()=>dlg.close();bind(dlg);if(!dlg.open)dlg.showModal();}
 dlg.addEventListener('pointerdown',e=>{const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close();});   /* 창 바깥 톡 = 닫기 */
 /* 규격(=색 펜) 고치기 / 추가 — 자주 쓰는 규격 드롭다운, 색은 규격마다 자동, 같은 규격이면 합침 */
@@ -909,8 +910,48 @@ function pageDlg(){const p=pg(),tr=D.pal.filter(k=>k.kind==='truss');
       if(p.type==='plan')p.fl=[...m.querySelectorAll('#dF input:checked')].map(x=>x.value);if(p.type==='elev')p.pc=m.querySelector('#dPc').value;dlg.close();save();ui();};
     m.querySelector('#dDel').onclick=()=>{if(D.pages.length<2)return alert('마지막 쪽은 지울 수 없습니다');if(!confirm(`「${flLabel(p)}」 쪽을 지울까요?`))return;
       mod();D.pages.splice(P,1);P=Math.max(0,P-1);dlg.close();save();ui();fit();};});}
+/* ══ 🗂 쪽 관리: 이름 바꾸기 · 열기 · 순서 · 다른 층으로 복사 · 지우기 ══ */
+/* 쪽 이름 글자 → 층 목록 (「2F」「2층」「지하1층」「1~4F」「1F,3F」「옥탑」「지붕」) — 층 이름이 아니면 null (그때는 그냥 이름) */
+function parseFl(t){const one=s=>{s=s.toUpperCase().replace(/\s/g,'');let m;if(D.floors.some(f=>f.n===s))return s;if((m=s.match(/^(B|지하|지상)?(\d{1,3})(F|층)?$/))&&+m[2]>0)return(m[1]&&m[1]!=='지상'?'B':'')+(+m[2])+'F';
+    if(/^(PHF?|옥탑층?)$/.test(s))return'PHF';if(/^(RF?|지붕층?|옥상층?)$/.test(s))return(D.floors.find(f=>lvl(f.n)===1e4)||{n:'R'}).n;return null;},o=[];
+  for(const w of String(t).split(/[,，·\/]/)){const m=w.match(/^(.+?)[~～](.+)$/);if(!m){const f=one(w);if(!f)return null;o.push(f);continue;}
+    const a=one(m[1]),b=one((/지하/.test(m[1])&&/^\s*\d/.test(m[2])?'지하':'')+m[2]);if(!a||!b)return null;let x=lvl(a),y=lvl(b);if(y<x&&x<0)[x,y]=[y,x];if(x>=y||(y<5e3&&y-x>60))return null;
+    if(y<5e3)for(let v=x;v<=y;v++){if(v)o.push(v<0?`B${-v}F`:v+'F');}else o.push(a,b,...D.floors.filter(f=>lvl(f.n)>x&&lvl(f.n)<y).map(f=>f.n));}
+  return[...new Set(o)];}
+function needFl(n){if(D.floors.some(f=>f.n===n))return;D.floors.push({n,h:(D.floors.filter(f=>lvl(f.n)<5e3).pop()||{}).h||''});sortFloors();}   /* 층고표에 없으면 추가 (층고 = 옆 층 값) */
+function pgName(p,v){v=v.trim();if(v===flLabel(p)||(!v&&p.type!=='plan'))return;mod();
+  if(p.type!=='plan')p.name=v;else if(!v)delete p.t;else{const f=parseFl(v);if(!f)p.t=v;else{f.forEach(needFl);p.fl=f;delete p.t;const o=D.pages.find(q=>q!==p&&q.type==='plan'&&q.fl.some(n=>f.includes(n)));if(o)toast(`「${flLabel(o)}」 쪽과 층이 겹칩니다 — 한쪽 이름을 바꿔 주세요`);}}save();ui();}
+const pgCnt=p=>{const n=k=>p.hl.filter(s=>pal(s.p).kind===k).length;return[['기둥',p.cols.length],['보',n('beam')],['벽',n('wall')],['트러스',n('truss')],['파라펫',n('para')],['계단',p.areas.length],['메모',p.pen.length],['조사',p.marks.length],['사진',p.photos.length]].filter(x=>x[1]).map(x=>x.join(' ')).join(' · ')||'빈 쪽';};
+function pagesDlg(){processInk();openDlg(`<h3>🗂 쪽 관리</h3><small>이름 칸을 고치면 바로 바뀝니다 — 2F · 지하1층 · 1~4F 처럼 쓰면 그 층 쪽이 되고, 다른 글자(예: 기준층)는 쪽 이름이 됩니다 (비우면 층 이름으로)</small><div id="gR"></div><div class="row"><button id="gOk" class="on">닫기</button></div>`,m=>{dlg.style.width='min(640px,94vw)';
+    const G=m.querySelector('#gR'),sm=p=>esc((p.t&&pageFl(p).length?pageFl(p).join(',')+' · ':'')+pgCnt(p)),rows=()=>{G.innerHTML=D.pages.map((p,i)=>`<div style="display:flex;gap:5px;align-items:center;margin-top:8px;padding:6px;border-radius:9px;flex-wrap:wrap;${i===P?'background:#e8f1fd':''}"><div style="flex:1;min-width:140px"><input data-gn="${i}" value="${esc(flLabel(p))}" autocomplete="off" style="font-weight:700"><small>${sm(p)}</small></div>
+      <button data-g="o${i}">열기</button><button data-g="u${i}"${i?'':' disabled'}>▲</button><button data-g="d${i}"${i<D.pages.length-1?'':' disabled'}>▼</button><button data-g="c${i}" class="on">복사</button><button data-g="s${i}" title="층 고르기·반전 복제">⚙</button><button data-g="x${i}" style="color:#c0392b"${D.pages.length>1?'':' disabled'}>🗑</button></div>`).join('');};rows();
+    G.onchange=e=>{const i=e.target.dataset.gn;if(i==null)return;const p=D.pages[+i];pgName(p,e.target.value);e.target.value=flLabel(p);e.target.nextElementSibling.innerHTML=sm(p);};   /* 목록을 다시 안 만듦 — 고치다 바로 누른 버튼이 먹게 */
+    G.onclick=e=>{const b=e.target.closest('[data-g]');if(!b)return;const c=b.dataset.g[0],i=+b.dataset.g.slice(1),p=D.pages[i],cur=pg(),go=()=>{P=i;sel=null;trk=[];if(tool==='bgadj')tool='mem';ui();fit();};
+      if(c==='o'){go();return dlg.close();}if(c==='s'){go();return pageDlg();}if(c==='c')return p.type==='plan'?copyDlg(p):(go(),dlg.close(),dupPage(''));
+      if(c==='x'&&!confirm(`「${flLabel(p)}」 쪽을 지울까요? (${pgCnt(p)}) — 잘못 지우면 ↩ 되돌리기`))return;
+      mod();D.pages.splice(i,1);if(c!=='x')D.pages.splice(c==='u'?i-1:i+1,0,p);P=D.pages.indexOf(cur);if(P<0){P=Math.max(0,i-1);sel=null;}save();ui();if(c==='x'&&p===cur)fit();rows();};
+    m.querySelector('#gOk').onclick=()=>dlg.close();});}
+/* 부재 옮기기 · 복사해 넣기 (같은 자리에 같은 종류가 있으면 건너뜀) — 쪽 복사와 올가미 붙이기가 같이 씀 · 넣은 것 [[종류, 부재]…] 을 돌려줌 */
+const mvIt=(k,o,d)=>{if(k==='cols'){o.x=r1(o.x+d[0]);o.y=r1(o.y+d[1]);}else o.pts.forEach(q=>{q[0]=r1(q[0]+d[0]);q[1]=r1(q[1]+d[1]);});};
+function addItems(p,L,d=[0,0]){const nr=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<3,out=[];L.forEach(([k,o0])=>{const o=JSON.parse(JSON.stringify(o0));mvIt(k,o,d);if(o.p&&!D.pal.some(x=>x.id===o.p))return;   /* 그새 없어진 규격 */
+    const same=k==='cols'?c=>nr([c.x,c.y],[o.x,o.y]):k==='hl'?s=>pal(s.p).kind===pal(o.p).kind&&nr(arcMid(s),arcMid(o))&&((nr(s.pts[0],o.pts[0])&&nr(s.pts[1],o.pts[1]))||(nr(s.pts[0],o.pts[1])&&nr(s.pts[1],o.pts[0]))):k==='areas'?a=>o.pts.every(q=>a.pts.some(w=>nr(q,w))):s=>JSON.stringify(s)===JSON.stringify(o);
+    if(p[k].some(same))return;p[k].push(o);out.push([k,o]);});return out;}
+/* 이 층 그림을 다른 층으로: 없는 층은 쪽을 새로 만들고, 있는 층은 없는 것만 더함 */
+function copyDlg(p){const own=pageFl(p),hi=Math.max(...own.map(lvl).filter(v=>v<5e3)),nx=hi>-1e9?(hi===-1?1:hi+1):0,nn=nx?nx<0?`B${-nx}F`:nx+'F':'',F=[...new Set(D.floors.map(f=>f.n).concat(nn||[]))].filter(n=>!own.includes(n)).sort((a,b)=>lvl(a)-lvl(b)),at=n=>D.pages.find(q=>q!==p&&q.type==='plan'&&q.fl.includes(n)),
+    K=[['기둥','cols'],['보','beam'],['트러스','truss'],['벽','wall'],['파라펫','para'],['계단','areas'],['손글씨 메모','pen']].map(([n,k])=>[n,k,(p[k]||p.hl.filter(s=>pal(s.p).kind===k)).map(o=>[p[k]?k:'hl',o])]).filter(x=>x[2].length);
+  if(!K.length)return toast('이 쪽에는 복사할 그림이 없습니다');
+  openDlg(`<h3>「${esc(flLabel(p))}」 을(를) 다른 층으로 복사</h3><label>어느 층으로 (여러 층 체크됨)</label><div class="chk" id="cT">${F.map(n=>`<label><input type="checkbox" value="${esc(n)}"${n===nn?' checked':''}>${esc(n)} <small>${at(n)?(at(n).fl.length>1?esc(flLabel(at(n)))+' 쪽에 ':'')+'더하기':'새 쪽'}</small></label>`).join('')}</div>
+    <label>목록에 없는 층</label><input id="cF" placeholder="예) 5F · 3~6F · PHF" autocomplete="off">
+    <label>무엇을</label><div class="chk" id="cK">${K.map(([n,k,L])=>`<label><input type="checkbox" value="${k}"${k==='pen'?'':' checked'}>${n} <small>${L.length}</small></label>`).join('')}</div>
+    <small>이미 있는 층에는 없는 것만 더해집니다 · 조사 표시·사진은 그 층 것이라 안 옮김</small><div class="row"><button id="cB">← 목록</button><button id="cOk" class="on">복사</button></div>`,m=>{const V1=s=>[...m.querySelectorAll(s+' input:checked')].map(x=>x.value);m.querySelector('#cB').onclick=()=>pagesDlg();
+    m.querySelector('#cOk').onclick=()=>{const x=m.querySelector('#cF').value.trim(),xf=x?parseFl(x):[],ks=V1('#cK');if(!xf)return toast('층 이름을 못 읽었습니다 — 예) 5F · 3~6F · PHF');const T=[...new Set(V1('#cT').concat(xf))].filter(n=>!own.includes(n)).sort((a,b)=>lvl(a)-lvl(b));
+      if(!T.length)return toast('어느 층으로 복사할지 골라 주세요');if(!ks.length)return toast('무엇을 복사할지 골라 주세요');mod();const L=K.filter(k=>ks.includes(k[1])).flatMap(k=>k[2]),msg=[];let first=null;
+      T.forEach(n=>{needFl(n);let t=at(n),nw=!t;if(nw){t=newPage('plan','',[n]);let i=D.pages.findIndex(q=>q.type==='plan'&&pageFl(q).length&&lvl(pageFl(q)[0])>lvl(n));if(i<0)i=D.pages.reduce((a,q,j)=>q.type==='plan'?j+1:a,0);D.pages.splice(i,0,t);   /* 층 순서 자리에 */
+          if(ks.includes('cols')){t.dims=JSON.parse(JSON.stringify(p.dims));t.dims.forEach(d=>delete d.ink);}}
+        msg.push(`${n} ${addItems(t,L).length}개`);first=first||t;});
+      P=D.pages.indexOf(first);sel=null;trk=[];dlg.close();save();ui();fit();toast(`「${flLabel(p)}」 → ${msg.join(' · ')} 복사${T.length>1?'':' — 다른 부분만 고치세요'}`);};});}
 /* 쪽 복제 / 반전 복제 (Mirror·「2F는 1F와 거의 같음」) — 조사 표시·사진은 그 층 것이라 안 옮김, 반전 땐 손글씨 메모도 뺌 */
-function dupPage(mode){processInk();const p=pg(),B=bounds(p),q=JSON.parse(JSON.stringify(p));q.marks=[];q.photos=[];q.fl=[];q.dims.forEach(d=>delete d.ink);
+function dupPage(mode){processInk();const p=pg(),B=bounds(p),q=JSON.parse(JSON.stringify(p));q.marks=[];q.photos=[];q.fl=[];delete q.t;q.dims.forEach(d=>delete d.ink);
   if(mode&&B){const k=mode==='h'?0:1,c=B[k]+B[k+2],f=v=>r1(c-v);
     q.hl.forEach(s=>{s.pts.forEach(pt=>pt[k]=f(pt[k]));if(s.h)s.h=-s.h;});q.areas.forEach(a=>a.pts.forEach(pt=>pt[k]=f(pt[k])));q.cols.forEach(o=>{if(k)o.y=f(o.y);else o.x=f(o.x);});
     q.dims.forEach(d=>{d.a[k]=f(d.a[k]);d.b[k]=f(d.b[k]);if(dimPts(d).hor===(k===0)){[d.a,d.b]=[d.b,d.a];d.t=d.t.map(t=>1-t).reverse();d.v.reverse();if(d.est)d.est.reverse();}});   /* 치수는 늘 작은 쪽 → 큰 쪽 */
@@ -990,7 +1031,7 @@ function fromFile(d){const pages=[],floors=[],IM=Object.assign({},d._imgs,d._bg)
     q.cols=q.cols.map(c=>/~r$/.test(c.p)?Object.assign({},c,{p:c.p.slice(0,-2),r:1}):c);['same','memo','h','slab'].forEach(k=>delete q[k]);pages.push(q);});
   return migrate({site:d.site||'',date:d.date||today(),slab:(d.pages.find(p=>p.slab)||{}).slab||'',floors,pal:(d.pal||newDoc().pal).filter(k=>!/~r$/.test(k.id)).map(k=>Object.assign({c:'#888'},k)),pages,imgs:IM});}
 function checkOut(cad){const o=[],seen={};D.pages.forEach(p=>{const nm=flLabel(p);if(p.type==='memo')return;
-  if(p.type==='plan'){if(!pageFl(p).length)o.push(`${nm}: 층을 안 골랐습니다 (⚙ 쪽)`);pageFl(p).forEach(n=>{if(seen[n])o.push(`${n} 층이 두 쪽에 다 체크됨`);seen[n]=1;});}
+  if(p.type==='plan'){if(!pageFl(p).length)o.push(`${nm}: 층을 안 골랐습니다 (🗂 쪽 관리)`);pageFl(p).forEach(n=>{if(seen[n])o.push(`${n} 층이 두 쪽에 다 체크됨`);seen[n]=1;});}
   const nb=p.dims.reduce((a,d)=>a+d.v.filter(v=>!v).length,0);if(nb)o.push(`${nm}: 치수 숫자 빈칸 ${nb}`);});
   if(cad){const used=new Set();D.pages.forEach(p=>p.hl.concat(p.cols).forEach(x=>used.add(x.p)));const ns=D.pal.filter(k=>used.has(k.id)&&!k.spec&&k.kind!=='truss');   /* 캐드는 규격 크기대로 그림 */
     if(ns.length)o.push(`규격을 안 넣은 색 ${ns.length}개 (${[...new Set(ns.map(k=>KIND[k.kind]))].join('·')}) — 기본 크기(벽 200 · 보 폭 300 · 기둥 400 · 파라펫 200x1000)로 그려집니다`);}

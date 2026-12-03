@@ -147,16 +147,33 @@ function dimLabels(d,z){const{hor,P:Q}=dimPts(d),o=[];for(let i=0;i+1<Q.length;i
 function colGeom(c){const s=String(pal(c.p).spec||''),n=(s.match(/\d+(\.\d+)?/g)||[]).map(Number);   /* mm */
   if(/^\s*(Ø|ø|∅|Φ|φ|O|D|P(IPE)?)\s*-?\s*\d/i.test(s))return{circ:1,w:n[0]||450,h:n[0]||450};
   const w=n[0]||400,h=n[1]||n[0]||400;return c.r?{w:h,h:w}:{w,h};}
-function render(c,p,z,ox,oy){const u=1/z;c.save();c.translate(ox,oy);c.scale(z,z);c.lineCap=c.lineJoin='round';
+/* ── 벽 위 보: 벽과 같은 줄(0.1 m 안)에 그은 보 ── */
+const isWall=s=>pal(s.p).kind==='wall';
+/* 벽 w 에서 보 s 가 덮는 구간 [0~1, 0~1] (0.2 m 넘게 겹칠 때만) · 곡선은 똑같이 휜 것만 */
+function wallCover(w,s){const[a,b]=w.pts,[c,d]=s.pts,L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<1)return null;const ux=(b[0]-a[0])/L,uy=(b[1]-a[1])/L,al=q=>(q[0]-a[0])*ux+(q[1]-a[1])*uy,of=q=>Math.abs((q[0]-a[0])*uy-(q[1]-a[1])*ux);
+  if(Math.max(of(c),of(d))>4)return null;const t0=Math.max(0,Math.min(al(c),al(d))),t1=Math.min(L,Math.max(al(c),al(d)));
+  if(w.h||s.h){const m=arcMid(w),n=arcMid(s);return t1-t0>L-8&&Math.hypot(m[0]-n[0],m[1]-n[1])<4?[0,1]:null;}
+  return t1-t0>8?[t0/L,t1/L]:null;}
+/* 이 쪽의 벽 위 보 → 같은 길이 벽이 바로 밑에 있나 (길이 글자를 한 번만 쓰려고) */
+const wbCache=new WeakMap();
+function wallBeams(p){let A=wbCache.get(p);if(A&&A.v===MKV)return A.m;const m=new Map(),W=p.hl.filter(isWall);
+  if(W.length)p.hl.forEach(s=>{if(pal(s.p).kind!=='beam')return;let on=0,same=false;const L=sLen(s);W.forEach(w=>{const c=wallCover(w,s);if(!c)return;const l=(c[1]-c[0])*sLen(w);on+=l;if(l>L-4&&Math.abs(sLen(w)-L)<4)same=true;});if(on>L*0.5)m.set(s,same);});
+  wbCache.set(p,{v:MKV,m});return m;}
+/* 부재 이름·길이를 놓는 쪽: 그은 방향과 상관없이 이름 = 아래·오른쪽, 길이 = 위·왼쪽 */
+function sideOf(s){const[a,b]=s.pts,L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,x=-(b[1]-a[1])/L,y=(b[0]-a[0])/L,f=y<-0.01||(y<0.01&&x<0)?-1:1;return[x*f,y*f];}
+/* 펜 밑 부재 번호들 (위에 보이는 것 먼저: 보 → 벽, 나중에 그은 것 먼저) — 가장 가까운 것과 거의 같은 거리(겹침)만 */
+function hlAt(q,p,t){const C=p.hl.map((s,i)=>({s,i,d:sDist(q,s)})).filter(o=>o.d<t&&!(act&&act.keep&&act.keep.includes(o.s))),m=Math.min(...C.map(o=>o.d))+6/V.z;
+  return C.filter(o=>o.d<=m).sort((a,b)=>isWall(a.s)-isWall(b.s)||b.i-a.i).map(o=>o.i);}
+function render(c,p,z,ox,oy){const u=1/z,WB=wallBeams(p);c.save();c.translate(ox,oy);c.scale(z,z);c.lineCap=c.lineJoin='round';
   p.pen.forEach(s=>{c.strokeStyle=s.c||'#222';c.lineWidth=(s.w||2)*u;c.beginPath();s.pts.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke();});
-  p.hl.forEach(s=>{const k=pal(s.p);c.globalAlpha=k.kind==='beam'?.8:1;c.strokeStyle=k.c;c.lineWidth=(k.kind==='truss'?5:k.kind==='wall'?13:10)*u;c.beginPath();hlPath(c,s);c.stroke();});
+  p.hl.filter(isWall).concat(p.hl.filter(s=>!isWall(s))).forEach(s=>{const k=pal(s.p),on=WB.has(s);c.globalAlpha=k.kind==='beam'&&!on?.8:1;c.strokeStyle=k.c;c.lineWidth=(k.kind==='truss'||on?5:k.kind==='wall'?13:10)*u;c.beginPath();hlPath(c,s);c.stroke();});   /* 벽 먼저, 벽 위 보는 가늘게 — 둘 다 보이게 */
   c.globalAlpha=1;
   p.cols.forEach(q=>{const k=pal(q.p),G=colGeom(q),mx=Math.max(G.w,G.h),S=Math.max(mx*GRID/1000,32*u)/mx,w=G.w*S,h=G.h*S;   /* 실제 크기(1 m = 모눈 1칸), 너무 작으면 32px */
     c.fillStyle='rgba(255,255,255,.85)';c.strokeStyle=k.c;c.lineWidth=3.6*u;c.beginPath();
     if(G.circ)c.arc(q.x,q.y,w/2,0,7);else c.rect(q.x-w/2,q.y-h/2,w,h);c.fill();c.stroke();});
   c.textAlign='center';c.textBaseline='middle';c.font=`bold ${12*u}px sans-serif`;c.lineWidth=3*u;c.strokeStyle='#fff';c.fillStyle='#1c4fd6';   /* 부재 가운데 길이 (사선도) — 부재명 반대쪽 · 짧아서 안 들어가면 생략 */
-  if(p.type!=='memo')p.hl.forEach(s=>{const[a,b]=s.pts,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L*z<44)return;let an=Math.atan2(dy,dx);if(an>=1.56)an-=Math.PI;else if(an<-1.58)an+=Math.PI;   /* 글자는 늘 왼→오른 · 아래→위 */
-    const t=fmtM(sLen(s)/GRID),am=arcMid(s);c.save();c.translate(am[0]+dy/L*14*u,am[1]-dx/L*14*u);c.rotate(an);c.strokeText(t,0,0);c.fillText(t,0,0);c.restore();});
+  if(p.type!=='memo')p.hl.forEach(s=>{const[a,b]=s.pts,dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L*z<44||WB.get(s))return;let an=Math.atan2(dy,dx);if(an>=1.56)an-=Math.PI;else if(an<-1.58)an+=Math.PI;   /* 글자는 늘 왼→오른 · 아래→위 */
+    const t=fmtM(sLen(s)/GRID),am=arcMid(s),N=sideOf(s),o=(WB.has(s)?28:14)*u;c.save();c.translate(am[0]-N[0]*o,am[1]-N[1]*o);c.rotate(an);c.strokeText(t,0,0);c.fillText(t,0,0);c.restore();});
   c.font=`bold ${17*u}px sans-serif`;
   p.dims.concat(autoDims(p)).forEach(d=>{const{hor,P:Q}=dimPts(d);c.strokeStyle='#e03131';c.lineWidth=1.6*u;c.beginPath();c.moveTo(...d.a);c.lineTo(...d.b);
     Q.forEach(q=>{if(hor){c.moveTo(q[0],q[1]-7*u);c.lineTo(q[0],q[1]+7*u);}else{c.moveTo(q[0]-7*u,q[1]);c.lineTo(q[0]+7*u,q[1]);}});c.stroke();
@@ -166,8 +183,9 @@ function render(c,p,z,ox,oy){const u=1/z;c.save();c.translate(ox,oy);c.scale(z,z
   p.photos.forEach(q=>{c.font=`${18*u}px sans-serif`;c.fillText('📷',q.x,q.y);c.fillStyle='#e8590c';c.font=`bold ${11*u}px sans-serif`;c.fillText('P'+q.no,q.x,q.y+15*u);});}
   if(showMk&&p.type==='plan'){const M=markMap().m;c.font=`bold ${14*u}px sans-serif`;   /* 부재명 C1·G1·B1·W1 */
     p.cols.forEach(q=>{const t=M.get(q);if(!t)return;const G=colGeom(q),r=Math.max(Math.max(G.w,G.h)*GRID/2000,16*u);c.fillStyle='#c92a2a';c.textAlign='left';c.textBaseline='bottom';c.fillText(t,q.x+r+2*u,q.y-r);});
-    c.textAlign='center';c.textBaseline='middle';p.hl.forEach(s=>{const t=M.get(s);if(!t)return;const[a,b]=s.pts,L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,o=12*u;
-      c.fillStyle=t[0]==='B'?'#1864ab':'#1d2733';const am=arcMid(s);c.fillText(t,am[0]-(b[1]-a[1])/L*o,am[1]+(b[0]-a[0])/L*o);});}
+    c.textAlign='center';c.textBaseline='middle';p.hl.forEach(s=>{const t=M.get(s);if(!t)return;const N=sideOf(s),o=(WB.has(s)?27:12)*u;   /* 벽 위 보 이름은 벽 이름 바깥 줄에 */
+      c.fillStyle=t[0]==='B'?'#1864ab':'#1d2733';const am=arcMid(s),v=Math.abs(N[0])>.7;c.textAlign=v?'left':'center';   /* 세로 부재는 오른쪽에서 시작 (선에 안 겹치게), 벽 위 보는 벽 이름 밑 줄 */
+      if(v)c.fillText(t,am[0]+10*u,am[1]+(WB.has(s)?15*u:0));else c.fillText(t,am[0]+N[0]*o,am[1]+N[1]*o);});}
   c.restore();}
 /* 아래층 (예: 2F 쪽이면 1F 쪽) — 흐린 회색으로 밑에 깔고, 기둥은 그 자리에 붙음 */
 function belowPage(p){if(!p||p.type!=='plan')return null;const f=pageFl(p);if(!f.length)return null;const lo=Math.min(...f.map(lvl));let best=null,bv=-1e9;
@@ -346,7 +364,7 @@ function editAt(E,w,val){const r=cv.getBoundingClientRect();edAt=E;ed.style.left
   ed.value=val;ed.placeholder='m';ed.style.display='block';$('edx').style.display='none';ed.focus();ed.select();draw();return true;}
 /* 📏 톡: 예전 손 치수 숫자 → 고치기 / 바깥 자동 치수 숫자 → 그 간격 / 부재 → 그 부재 길이 */
 function dimTap(q){if(dimNumTap(q))return true;const p=pg(),tol=20/V.z;
-  const s=p.hl.find(h=>sDist(q,h)<tol);if(s&&s.h){tool='sel';sel={k:'hl',i:p.hl.indexOf(s)};ui();toast('곡선은 위 선택 줄에서 현·솟음으로 고칩니다');return true;}
+  const s=p.hl[hlAt(q,p,tol)[0]];if(s&&s.h){tool='sel';sel={k:'hl',i:p.hl.indexOf(s)};ui();toast('곡선은 위 선택 줄에서 현·솟음으로 고칩니다');return true;}
   if(s)return editAt({s},[(s.pts[0][0]+s.pts[1][0])/2,(s.pts[0][1]+s.pts[1][1])/2],fmtM(lenM(s.pts[0],s.pts[1])));
   return false;}
 /* 치수 숫자 톡 = 고치기 (손 치수 / 바깥 자동 치수 간격) — 📏 길이·☝ 선택 둘 다 */
@@ -355,9 +373,11 @@ function dimNumTap(q){const p=pg(),tol=20/V.z;
   for(const d of autoDims(p)){const Ls=dimLabels(d,V.z),i=Ls.findIndex(L=>Math.hypot(L[0]-q[0],L[1]-q[1])<tol);if(i>=0){const{hor,P:Q}=dimPts(d),k=hor?0:1;return editAt({ax:{k,c0:Q[i][k],c1:Q[i+1][k]}},Ls[i],d.v[i]);}}
   return false;}
 function nextNo(arr,f){let n=0;D.pages.forEach(p=>(p[arr]||[]).forEach(m=>{if(f(m))n=Math.max(n,m.no);}));return n+1;}
+/* 겹친 것은 위에 보이는 것 하나만 — 벽 위 보를 지우는 동안 밑의 벽은 그대로 (벽은 한 번 더) */
+function eraseHl(p,q,tol){const i=hlAt(q,p,tol)[0];if(i==null)return false;mod();const s=p.hl.splice(i,1)[0];if(act&&!isWall(s))act.keep=(act.keep||[]).concat(p.hl.filter(w=>isWall(w)&&wallCover(w,s)));return true;}
 function erase(q){const p=pg(),tol=26/V.z,hit=(arr,f)=>{const i=arr.findIndex(f);if(i<0)return false;mod();arr.splice(i,1);return true;};
   return hit(p.marks,m=>Math.hypot(m.x-q[0],m.y-q[1])<tol)||hit(p.photos,m=>Math.hypot(m.x-q[0],m.y-q[1])<tol)||hit(p.cols,c=>Math.hypot(c.x-q[0],c.y-q[1])<tol)||
-    hit(p.hl,s=>sDist(q,s)<tol)||hit(p.dims,d=>segDist(q,d.a,d.b)<tol)||hit(p.pen,s=>s.pts.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<tol));}
+    eraseHl(p,q,tol)||hit(p.dims,d=>segDist(q,d.a,d.b)<tol)||hit(p.pen,s=>s.pts.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<tol));}
 /* ── 선택 도구: 톡 = 선택, 끌기 = 옮기기, 선 끝 끌기 = 늘이기, 색 버튼 = 규격 바꾸기 ── */
 let sel=null;
 const selItem=()=>sel&&(pg()[sel.k]||[])[sel.i];
@@ -366,8 +386,9 @@ function hitSel(q){const p=pg(),t=26/V.z,d=(x,y)=>Math.hypot(x-q[0],y-q[1]);let 
   if((i=p.marks.findIndex(m=>d(m.x,m.y)<t))>=0)return{k:'marks',i};
   if((i=p.photos.findIndex(m=>d(m.x,m.y)<t))>=0)return{k:'photos',i};
   if((i=p.cols.findIndex(c=>d(c.x,c.y)<t))>=0)return{k:'cols',i};
-  for(i=0;i<p.hl.length;i++)for(const e of[0,1])if(d(...p.hl[i].pts[e])<t*0.6)return{k:'hl',i,part:e};
-  if((i=p.hl.findIndex(s=>sDist(q,s)<t))>=0)return{k:'hl',i,part:'body'};
+  const T=hlAt(q,p,t),cur=sel&&sel.k==='hl'&&T.includes(sel.i)?sel.i:T[0];   /* 겹쳤으면 고른 것 → 위에 보이는 것 */
+  if(cur!=null)for(const e of[0,1])if(d(...p.hl[cur].pts[e])<t*0.6)return{k:'hl',i:cur,part:e};
+  if(cur!=null)return{k:'hl',i:cur,part:'body'};
   if((i=p.dims.findIndex(dm=>segDist(q,dm.a,dm.b)<t))>=0)return{k:'dims',i};
   if((i=p.pen.findIndex(s=>s.pts.some(z=>d(z[0],z[1])<t)))>=0)return{k:'pen',i};
   return null;}
@@ -405,12 +426,14 @@ function selbar(){const e=$('selbar'),it=selItem();
   const nm={dims:'치수선',marks:'조사 표시',photos:'사진',pen:'메모'}[sel.k];
   const spec=sel.k==='hl'||sel.k==='cols'?`<select data-sb="spec" style="height:38px;max-width:190px">${(sel.k==='cols'?['col']:['wall','beam','truss']).map(kd=>`<optgroup label="${KIND[kd]}">`+
     specList(kd).concat(D.pal.some(k=>k.kind===kd&&!k.spec)?['']:[]).map(s=>{const k=D.pal.find(x=>x.kind===kd&&x.spec===s);return`<option value="${esc(kd+'|'+s)}"${k&&k.id===it.p?' selected':''}>${KIND[kd]} ${esc(s||'(규격 없음)')}</option>`;}).join('')+'</optgroup>').join('')}</select>`:'';   /* 규격 바꾸면 색도 그 규격 색으로 */
-  e.innerHTML=`<span>선택${nm?': <b>'+nm+'</b>':''}</span>${spec}${sel.k==='hl'?`${it.h?'현':''}<input data-sb="len" value="${fmtM(lenM(it.pts[0],it.pts[1]))}" inputmode="decimal" style="width:66px;height:38px;text-align:center">m${it.h?`솟음<input data-sb="bow" value="${fmtM(Math.abs(it.h)/GRID)}" inputmode="decimal" style="width:58px;height:38px;text-align:center">m`:''}`:''}${sel.k==='cols'?'<button data-sb="rot">↻ 90°</button>':''}<button data-sb="del" style="color:#c0392b">🗑</button><button data-sb="x">✕</button>`;e.style.display='flex';}
+  e.innerHTML=`<span>선택${nm?': <b>'+nm+'</b>':''}</span>${spec}${sel.k==='hl'?`${it.h?'현':''}<input data-sb="len" value="${fmtM(lenM(it.pts[0],it.pts[1]))}" inputmode="decimal" style="width:66px;height:38px;text-align:center">m${it.h?`솟음<input data-sb="bow" value="${fmtM(Math.abs(it.h)/GRID)}" inputmode="decimal" style="width:58px;height:38px;text-align:center">m`:''}`:''}${sel.k==='cols'?'<button data-sb="rot">↻ 90°</button>':''}${sel.k==='hl'&&isWall(it)&&!pg().hl.some(s=>!isWall(s)&&wallCover(it,s))?'<button data-sb="wb" class="on">＋위에 보</button>':''}<button data-sb="del" style="color:#c0392b">🗑</button><button data-sb="x">✕</button>`;e.style.display='flex';}
 $('selbar').onchange=e=>{if(e.target.dataset.sb==='bow'&&selItem()){const it=selItem(),v=+normVal(e.target.value);mod();if(v>0)it.h=(it.h<0?-1:1)*r1(v*GRID);else delete it.h;save();return ui();}   /* 솟음 0 = 직선 */
   if(e.target.dataset.sb==='len'&&selItem()){const v=normVal(e.target.value);if(v)setLen(pg(),selItem(),+v);return ui();}if(e.target.dataset.sb!=='spec'||!selItem())return;const[kd,s]=e.target.value.split('|');mod();const k=penFor(kd,s);selItem().p=k.id;penId=k.id;save();ui();};
 $('selbar').onclick=e=>{const a=e.target.closest('[data-sb]');if(!a)return;const s=a.dataset.sb,p=pg();
   if(s==='bgok'){tool='mem';save();return ui();}
   if(s==='spec'||s==='len'||s==='bow')return;
+  if(s==='wb'&&selItem()){const w=selItem(),k=p.hl.map(h=>pal(h.p)).reverse().find(k=>k.kind==='beam')||D.pal.find(k=>k.kind==='beam')||penFor('beam','');mod();const o={p:k.id,pts:w.pts.map(q=>q.slice())};if(w.h)o.h=w.h;p.hl.push(o);   /* 벽 길이 그대로 보 (최근에 쓴 보 규격) */
+    sel={k:'hl',i:p.hl.length-1};penId=k.id;penColor=k.c;save();ui();return toast(`벽 위에 보 ${k.spec||'(규격 없음)'} — 규격은 선택 줄에서`);}
   if(s==='x')sel=null;else if(s==='del'&&selItem()){mod();p[sel.k].splice(sel.i,1);sel=null;save();}else if(s==='rot'&&selItem()){mod();selItem().r=selItem().r?0:1;save();}ui();};
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){const k=e.key.toLowerCase();if(k==='z'||k==='y'){e.preventDefault();return doUndo(k==='z'&&!e.shiftKey);}}   /* Ctrl+Z · Ctrl+Y */
   if((e.key==='Delete'||e.key==='Backspace')&&tool==='sel'&&selItem()&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){mod();pg()[sel.k].splice(sel.i,1);sel=null;save();ui();}});
@@ -553,7 +576,7 @@ function hoverDraw(){if(!hov||['memo','photo','mark','bgadj'].includes(tool))ret
       lenLabel(`${dx>=0?'→':'←'} ${Math.abs(dx).toFixed(1)}  ${dy>=0?'↓':'↑'} ${Math.abs(dy).toFixed(1)} m`,...cs);}}}
 function lenLabel(t,x,y){g.save();g.font='bold 15px sans-serif';const w=g.measureText(t).width+14;g.fillStyle='rgba(28,79,214,.92)';g.fillRect(x+16,y-34,w,26);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.fillText(t,x+23,y-21);g.restore();}
 function startAct(){clearTimeout(inkT);if(tool==='del'&&erase(act.a)){save();draw();}
-  if(tool==='sel'){const h=hitSel(act.a);sel=h&&{k:h.k,i:h.i};act.drag=h&&dragStart(h);if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}   /* 고른 부재 규격이 지금 펜 (스포이드) */
+  if(tool==='sel'){const h=hitSel(act.a);act.was=sel;sel=h&&{k:h.k,i:h.i};act.drag=h&&dragStart(h);if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}   /* 고른 부재 규격이 지금 펜 (스포이드) */
   if(tool==='bgadj'&&pg().bg)act.bg0=[pg().bg.x,pg().bg.y];}
 cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
   if(touches.has(e.pointerId)&&!(act&&act.id===e.pointerId)){touches.set(e.pointerId,s);const st=gState();
@@ -582,6 +605,7 @@ cv.onpointerup=cv.onpointercancel=e=>{if(touches.has(e.pointerId)){touches.delet
   const b=a.pts[a.pts.length-1],tap=a.pts.every(q=>Math.hypot(q[0]-a.a[0],q[1]-a.a[1])*V.z<8),k=pal(penId).kind;   /* 톡 = 펜이 거의 안 움직임 (0·8 처럼 제자리로 돌아오는 획은 톡 아님) */
   if(tool==='mem'){if(tap){penId=penAt('col').id;mkCol(a.a);}else{penId=penAt('line').id;mkPoly(a.pts);}}
   else if(tool==='sel'&&tap&&!a.drag)dimNumTap(a.a);
+  else if(tool==='sel'&&tap&&a.was&&a.was.k==='hl'&&sel&&sel.k==='hl'&&!a.drag.moved){const L=hlAt(a.a,pg(),26/V.z),j=L.indexOf(a.was.i);if(j>=0&&L.length>1){sel.i=L[(j+1)%L.length];penId=selItem().p;penColor=pal(penId).c;ui();toast(`밑에 겹친 ${KIND[pal(penId).kind]}을(를) 골랐습니다 — 다시 톡 = 다음 것`);}}   /* 고른 것을 또 톡 = 겹친 다음 부재 */
   else if(tool==='dim'){if(tap&&!nearInk(a.a)){processInk();dimTap(a.a);}else{addInk(a.pts);return;}}
   else if(tool==='memo'){if(a.pts.length>1){mod();pg().pen.push({c:memoC,w:memoW,pts:a.pts.filter((q,i)=>i%2===0||i===a.pts.length-1).map(q=>q.map(r1))});}}
   else if(tool==='mark'&&tap){const p=pg(),hit=p.marks.find(m=>Math.hypot(m.x-a.a[0],m.y-a.a[1])<22/V.z);let m=hit;   /* 있는 표시 톡 = 그 표시 사진 (다시) 찍기 */
@@ -729,9 +753,12 @@ const secBD=k=>{const s=String(k.spec||''),n=(s.match(/\d+(\.\d+)?/g)||[]).map(N
 function model3D(){const B=[],zOf={};let z=0;D.floors.forEach(f=>{zOf[f.n]=z;z+=parseFloat(f.h)||3;});
   D.pages.filter(p=>p.type==='plan').forEach(p=>{const fl=pageFl(p);(fl.length?fl:[p.name||'1F']).forEach(n=>{const f=D.floors.find(x=>x.n===n),z0=zOf[n]||0,top=z0+(parseFloat(f&&f.h)||3);
     p.cols.forEach(c=>{const G=colGeom(c),x=c.x/GRID,y=-c.y/GRID,w=G.w/2000,d=G.h/2000;B.push({c:pal(c.p).c,q:[[x-w,y-d],[x+w,y-d],[x+w,y+d],[x-w,y+d]],z0,z1:top});});
-    p.hl.forEach(s=>{const k=pal(s.p),Q=sPts(s);for(let i=0;i+1<Q.length;i++){const a=[Q[i][0]/GRID,-Q[i][1]/GRID],b=[Q[i+1][0]/GRID,-Q[i+1][1]/GRID],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;
+    p.hl.forEach(s=>{const k=pal(s.p),Q0=sPts(s),cov=k.kind==='wall'?p.hl.filter(o=>pal(o.p).kind==='beam').map(o=>({c:wallCover(s,o),d:secBD(pal(o.p))[1]/1000})).filter(o=>o.c):[],   /* 벽은 그 위 보 밑까지만 */
+        ct=s.h?[]:[...new Set([0,1].concat(cov.flatMap(o=>o.c)))].sort((x,y)=>x-y),Q=s.h?Q0:ct.map(t=>[Q0[0][0]+(Q0[1][0]-Q0[0][0])*t,Q0[0][1]+(Q0[1][1]-Q0[0][1])*t]);
+      for(let i=0;i+1<Q.length;i++){const a=[Q[i][0]/GRID,-Q[i][1]/GRID],b=[Q[i+1][0]/GRID,-Q[i+1][1]/GRID],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,
+        mt=s.h?.5:(ct[i]+ct[i+1])/2,dn=Math.max(0,...cov.filter(o=>o.c[0]<mt&&o.c[1]>mt).map(o=>o.d));
       const[bw,bd]=k.kind==='wall'?[(parseFloat((String(k.spec).match(/\d+/)||[])[0])||200),0]:k.kind==='truss'?[120,120]:secBD(k),t=bw/2000,nx=-(b[1]-a[1])/L*t,ny=(b[0]-a[0])/L*t;
-      B.push({c:k.c,q:[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],z0:k.kind==='wall'?z0:top-bd/1000,z1:top});}});});});
+      B.push({c:k.c,q:[[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]],z0:k.kind==='wall'?z0:top-bd/1000,z1:top-dn});}});});});
   return B;}
 let V3={yaw:-0.6,el:0.55,k:1},v3p=new Map();
 function draw3D(){const cv3=$('cv3');if(!cv3)return;const W=cv3.clientWidth,H=cv3.clientHeight,r=devicePixelRatio||1;cv3.width=W*r;cv3.height=H*r;const c=cv3.getContext('2d');c.setTransform(r,0,0,r,0,0);

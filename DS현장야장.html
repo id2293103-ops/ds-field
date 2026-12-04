@@ -84,7 +84,7 @@ const SPECS={col:['400x400','500x500','500x400','400x500','600x600','300x300','�
   beam:['300x600','300x500','300x700','350x600','400x600','400x700','250x500','200x400','300x450','H-300x150','H-350x175','H-400x200','H-450x200','H-500x200','ㄷ150x75'],
   wall:['200','100','190','RC150','RC200','RC250','RC300'],truss:['P-48.6x2.3','P-60.5x3.2','P-76.3x3.2','L-50x50x6','L-65x65x6','ㄷ100x50'],para:['200x1000','150x1000','200x1200','150x1200','200x600','200x400','100x600']};
 const KC={wall:['#343a40','#868e96','#795548','#495057'],col:['#e03131','#c2255c','#f76707','#9c36b5','#d6336c'],beam:['#f5c518','#4dabf7','#9775fa','#3bc9db','#ff8787','#69db7c','#a9743b','#2b8a7e','#e599f7','#c9a227'],truss:['#ae3ec9','#7048e8','#1098ad','#0b7285'],para:['#d9480f','#f08c00','#bf6900','#a61e4d']};
-const HINT={mem:'위에서 색 고르고: 톡 = 기둥, 긋기 = 보·벽 (위에서 보|벽|트러스|파라펫 · 규격 고름) · 한 획 = 한 부재 (둥글게 그으면 곡선) · 가로·세로(5° 안)는 곧게, 사선은 그은 각도대로, 길이는 0.1 m 단위 · 기둥·끝에 펜을 0.4초쯤 대고 있으면 × 로 잡힘 → 옮기면 그 가로·세로 줄에 점선으로 맞춰 줌 · 잡은 기둥에서 보 위로 옮기면 「기둥에서 ○ m」(0.1 m 단위) · 기둥 규격 다르면 다른 색으로 · 찍힌 기둥 다시 톡 = 90° · S펜 옆 버튼 = 지우개',
+const HINT={mem:'위에서 색 고르고: 톡 = 기둥, 긋기 = 보·벽 (위에서 보|벽|트러스|파라펫 · 규격 고름) · 한 획 = 한 부재 (둥글게 그으면 곡선) · 가로·세로(5° 안)는 곧게, 사선은 그은 각도대로, 길이는 0.1 m 단위 (펜 뗄 때 흔들려도 보이던 숫자 그대로) · 기둥·끝에 펜을 0.4초쯤 대고 있으면 × 로 잡힘 → 옮기면 그 가로·세로 줄에 점선으로 맞춰 줌 · 잡은 기둥에서 보 위로 옮기면 「기둥에서 ○ m」(0.1 m 단위) · 기둥 규격 다르면 다른 색으로 · 찍힌 기둥 다시 톡 = 90° · S펜 옆 버튼 = 지우개',
   dim:'부재 톡 = 길이 고치기 (그 부재 끝의 기둥 줄이 옮겨짐) · 바깥 치수 숫자 톡 = 그 간격 고치기 · 부재 옆에 숫자를 써도 됨 · 치수는 최외곽에 자동 (기둥 줄, 없으면 벽 줄) · 부재 길이는 부재 가운데 (사선도) · 단위 m (6000 = 6)',
   memo:'자유 메모 (실명·Mirror·특기사항 등 — PDF·캐드 도면에 그린 그대로 들어감)',mark:'조사 종류 고르고 위치 톡 → 바로 카메라 (찍은 사진은 그 표시 옆에)',photo:'사진 찍을 위치 톡 → 카메라',del:'지울 것을 톡 또는 문지르기',
   sel:'톡 = 선택 (같은 곳 또 톡 = 밑에 겹친 부재) · 빈 곳에서 둘러치기 = 올가미 (걸린 것 함께 옮기기·복사·지우기, 다른 층 탭에서 붙이기) · 벽·보를 고르면 [＋위에 보]·[＋파라펫] · 끌어서 옮기기 · 선 끝 동그라미 끌기 = 늘이기/줄이기 · ◇ 끌기 = 곡선으로 휘기 · 아래 색 버튼 = 규격 바꾸기 · 기둥을 옮기면 붙은 선도 따라옴',
@@ -313,8 +313,13 @@ function snapPt(q,p,tol){SEGI=null;TRK=[];let n=snapNode(q,p,tol);if(n)return[n,
 const SNAP=16;   /* 화면 px — 이 안이면 붙음 */
 const ORTHO=Math.tan(5*Math.PI/180),nearAxis=(a,b)=>Math.abs(a)<Math.max(Math.abs(b)*ORTHO,6/V.z);   /* 가로·세로로 곧게 펴는 범위: 5° 안 (짧은 선은 손떨림 6 px) — 그 밖은 그은 각도 그대로 */
 /* 펜 뗀 곳 → 시작점에서: 가로·세로(5° 안)면 곧게, 아니면 그은 각도 그대로 · 길이는 0.1 m 단위 — [끝점, 가로?, 세로?] */
-function polar(a,b){const dx=b[0]-a[0],dy=b[1]-a[1],hor=nearAxis(dy,dx),ver=!hor&&nearAxis(dx,dy),q=v=>Math.round(v/4)*4,L=q(Math.hypot(dx,dy));   /* 가로·세로는 펜 뗀 자리의 x(y) 그대로 0.1 m 로 */
-  if(hor)return[[a[0]+Math.sign(dx)*q(Math.abs(dx)),a[1]],true,false];if(ver)return[[a[0],a[1]+Math.sign(dy)*q(Math.abs(dy))],false,true];
+/* 길이 맞춤 (0.1 m 단위) — st = 지금 긋는 획 (그은 동안 기억)
+   한 번 맞춘 길이는 펜이 조금(3 px, 0.05 m 까지) 더 가야 바뀜 → 보이는 숫자가 깜빡이지 않음 · 옆 칸을 건너뛰지는 않음 */
+function qLen(R,st){const old=st&&st.Lq;if(old!=null&&Math.abs(R-old)<2+Math.min(3/V.z,2))return old;const v=Math.round(R/4)*4;if(st)st.Lq=v;return v;}
+/* 펜 뗄 때 흔들림: 떼기 직전 0.08초 동안 8 px 안에서만 움직였으면 그 움직임은 버림 (그 전에 보이던 길이 그대로) */
+function liftTrim(a,t){const h=(a.hs||[]).filter(x=>x[0]<=t-80).pop();if(!h)return a.pts;const n=h[1],e=a.pts[n-1];return a.pts.slice(n).every(q=>Math.hypot(q[0]-e[0],q[1]-e[1])*V.z<8)?a.pts.slice(0,n):a.pts;}
+function polar(a,b,st){const dx=b[0]-a[0],dy=b[1]-a[1],hor=nearAxis(dy,dx),ver=!hor&&nearAxis(dx,dy),L=qLen(hor?Math.abs(dx):ver?Math.abs(dy):Math.hypot(dx,dy),st);   /* 가로·세로는 펜 뗀 자리의 x(y) 그대로 0.1 m 로 */
+  if(hor)return[[a[0]+Math.sign(dx)*L,a[1]],true,false];if(ver)return[[a[0],a[1]+Math.sign(dy)*L],false,true];
   const an=Math.atan2(dy,dx);return[[a[0]+L*Math.cos(an),a[1]+L*Math.sin(an)],false,false];}
 /* 한 획 → 꺾인 곳마다 직선 (가로/세로는 곧게, 끝은 기둥·선 끝에 붙임) — 그리는 중 미리보기에도 씀 */
 
@@ -327,8 +332,8 @@ function snapSegQ(q,p,tol){let bt=null,bd=tol;p.hl.forEach(s=>{if(s.h)return;con
   const rp=along(ref),st=0.1*GRID,np=rp+Math.round((pos-rp)/st)*st;if(np<=0.5||np>=L-0.5)return null;
   SEGI={ref:[ref[0],ref[1]],m:Math.abs(np-rp)/GRID,col:p.cols.some(k=>Math.hypot(k.x-ref[0],k.y-ref[1])<1)};return[r1(a[0]+ux*np),r1(a[1]+uy*np)];}
 const segTxt=I=>`${I.col?'기둥':'끝'}에서 ${I.m.toFixed(1)} m`;
-function polySegs(pts){const p=pg(),tol=SNAP/V.z,v=[pts[0],pts[pts.length-1]],segs=[];SEGE=null;   /* 한 획 = 무조건 한 직선 (시작점 → 펜 뗀 곳) */let[a,k0]=snapPt(v[0],p,tol);TRK=[];
-  for(let i=1;i<v.length;i++){const[pb,hor,ver]=polar(a,v[i]),q=hor||ver?pb:v[i];let b=pb;   /* 사선은 펜 뗀 자리 그대로 기둥·끝을 찾음 (길이 맞추기 전) */
+function polySegs(pts,st){const p=pg(),tol=SNAP/V.z,v=[pts[0],pts[pts.length-1]],segs=[];SEGE=null;   /* 한 획 = 무조건 한 직선 (시작점 → 펜 뗀 곳) */let[a,k0]=snapPt(v[0],p,tol);TRK=[];
+  for(let i=1;i<v.length;i++){const[pb,hor,ver]=polar(a,v[i],st),q=hor||ver?pb:v[i];let b=pb;   /* 사선은 펜 뗀 자리 그대로 기둥·끝을 찾음 (길이 맞추기 전) */
     const nn=snapNode(q,p,tol)||snapNode(v[i],p,tol),nb=nn||snapSeg(q,p,tol*0.5);   /* 긋는 동안은 안 붙음 — 끝이 기둥·끝점 바로 위면 그 점, 선 바로 위면 그 선에만 */
     if(nb)b=p.type==='plan'&&hor?[nb[0],a[1]]:p.type==='plan'&&ver?[a[0],nb[1]]:nb;   /* 평면은 곧게 우선, 트러스 입면은 절점 잇기 우선 */
     else b=trackEnd(a,v[i],[pb,hor,ver],tol*0.75)||pb;   /* 잡아 둔 기둥의 줄에 맞춤 */
@@ -346,7 +351,7 @@ function square(p,sg){const N=sg.nn;if(p.type!=='plan'||sg[2]||!N)return;const a
   if(sg.k0!=='node'){if(body(a)){a[j]=r1(N[j]);sg[1]=N.map(r1);}else if(ok(N,a[j])){ends(N).forEach(x=>{x.e[j]=a[j];});sg[1]=N.map(r1);sg[1][j]=a[j];}else sg[1]=N.map(r1);return;}
   const c=[[a,N,1],[N,a,0]].sort((x,y)=>ends(x[0]).length-ends(y[0]).length).find(x=>ok(x[0],x[1][j]));if(!c){sg[1]=N.map(r1);return;}   /* 못 맞추면 그 점에 붙임 (살짝 기울어도 끊기지 않게) */
   ends(c[0]).forEach(x=>{x.e[j]=r1(c[1][j]);});sg[1]=N.map(r1);if(c[2])a[j]=r1(N[j]);else sg[1][j]=a[j];}
-function mkPoly(pts){const segs=polySegs(pts),p=pg();if(!segs.length)return;mod();segs.forEach(s=>square(p,s));let moved=0;
+function mkPoly(pts,st){const segs=polySegs(pts,st),p=pg();if(!segs.length)return;mod();segs.forEach(s=>square(p,s));let moved=0;
   segs.forEach(s=>{const o={p:penId,pts:[s[0],s[1]]};if(s[2])o.h=s[2];p.hl.push(o);const k=pal(penId);
     if(k.kind==='beam'&&beamCls(p,o)==='B'&&p.hl.some(h=>h!==o&&h.p===penId&&beamCls(p,h)==='G')){   /* 큰보 색으로 작은보를 그으면 → 작은보 전용 색 (규격 따로) */
       let c=D.pal.find(x=>x.of===k.id);if(!c){c={id:k.id+'b',kind:'beam',spec:k.spec,c:autoColor('beam'),of:k.id};D.pal.push(c);}o.p=c.id;moved=1;}});
@@ -478,7 +483,7 @@ function dragMove(o,dl){TRK=[];const p=pg(),it=p[o.h.k][o.h.i],O=o.orig,tol=SNAP
   else if(o.h.k==='hl'&&o.h.part==='mid'){const[nx,ny,L]=arcN(it),h=Math.max(-L,Math.min(L,(O.h||0)+dl[0]*nx+dl[1]*ny));   /* ◇ 끌기 = 휘기 (거의 곧으면 다시 직선) */
     if(Math.abs(h)<8/V.z)delete it.h;else it.h=gridSnap?Math.round(h/4)*4:r1(h);}
   else if(o.h.k==='hl'&&o.h.part!=='body'){const e=o.h.part,fix=it.pts[1-e];let q=mv(O.pts[e]);const n=snapNode(q,others,tol)||snapSegQ(q,others,tol*0.5)||snapSeg(q,others,tol*0.5,1);
-    if(n)q=n;else if(p.type==='plan'&&!it.h){const r=polar(fix,q);q=trackEnd(fix,q,r,tol*0.75)||r[0];}else q=gs(q);
+    if(n)q=n;else if(p.type==='plan'&&!it.h){const r=polar(fix,q,o);q=trackEnd(fix,q,r,tol*0.75)||r[0];}else q=gs(q);
     it.pts[e]=q.map(r1);}
   else if(o.h.k==='hl'){const a=mv(O.pts[0]),b=mv(O.pts[1]),na=snapNode(a,others,tol),nb=na?null:snapNode(b,others,tol),ga=gs(a);   /* 한쪽 끝이 기둥·선 끝에 닿으면 붙임 */
     const sh=na?[na[0]-a[0],na[1]-a[1]]:nb?[nb[0]-b[0],nb[1]-b[1]]:[ga[0]-a[0],ga[1]-a[1]];it.pts=[a,b].map(q=>[r1(q[0]+sh[0]),r1(q[1]+sh[1])]);}
@@ -677,7 +682,7 @@ cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
     gPrev=st;return;}
   if(!act||act.id!==e.pointerId){if(!act&&e.pointerType!=='touch'){hov=toW(...s);if(trkOn())trackHover(hov);draw();}return;}
   if(touches.size>1){act=null;return;}   /* 손가락 그리기 중 두 손가락 = 확대로 전환 */
-  const ce=e.getCoalescedEvents?e.getCoalescedEvents():[];(ce.length?ce:[e]).forEach(c=>act.pts.push(toW(c.offsetX,c.offsetY)));act.e=s;
+  const ce=e.getCoalescedEvents?e.getCoalescedEvents():[];(ce.length?ce:[e]).forEach(c=>act.pts.push(toW(c.offsetX,c.offsetY)));act.e=s;(act.hs=act.hs||[]).push([e.timeStamp,act.pts.length]);if(act.hs.length>40)act.hs.shift();
   const q=act.pts[act.pts.length-1];
   if(tool==='del'){if(erase(q)){save();draw();}return;}
   if(tool==='sel'&&act.g){const dl=[q[0]-act.a[0],q[1]-act.a[1]];if(!act.org){if(Math.hypot(...dl)*V.z<5)return;mod();act.org=JSON.parse(JSON.stringify(grp.it));}grpMove(act,dl);return draw();}
@@ -690,7 +695,7 @@ cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
     else if(tool==='dim'){g.lineWidth=2.4;path('#1c7ed6');}
     else if(tool==='area'){const o=pg().type==='plan'&&arQuad(act.pts);if(o){g.save();g.translate(V.ox,V.oy);g.scale(V.z,V.z);arDraw(g,o,V.z);g.restore();lenLabel(arL(o).map(fmtM).join(' × ')+' m',...s);}guideDraw();}
     else if(tool==='mem'){g.lineWidth=3;g.globalAlpha=.25;path(penColor);g.globalAlpha=1;   /* 실제로 들어갈 곧은 선 + 길이 */
-      const sg=polySegs(act.pts);g.strokeStyle=penColor;g.lineWidth=10;g.globalAlpha=.85;g.save();g.translate(V.ox,V.oy);g.scale(V.z,V.z);g.lineWidth=10/V.z;g.beginPath();sg.forEach(q=>hlPath(g,{pts:q,h:q[2]}));g.stroke();g.restore();g.globalAlpha=1;
+      const sg=polySegs(act.pts,act);g.strokeStyle=penColor;g.lineWidth=10;g.globalAlpha=.85;g.save();g.translate(V.ox,V.oy);g.scale(V.z,V.z);g.lineWidth=10/V.z;g.beginPath();sg.forEach(q=>hlPath(g,{pts:q,h:q[2]}));g.stroke();g.restore();g.globalAlpha=1;
       const l=sg[sg.length-1];if(l){g.fillStyle='#1c7ed6';sg.forEach(([a,b])=>[a,b].forEach(w=>{const c=S(w);g.fillRect(c[0]-3,c[1]-3,6,6);}));const da=Math.round(Math.atan2(Math.abs(l[1][1]-l[0][1]),Math.abs(l[1][0]-l[0][0]))*180/Math.PI);lenLabel(l[2]?`⌒ ${(sLen({pts:l,h:l[2]})/GRID).toFixed(1)} m`:`${lenM(l[0],l[1]).toFixed(1)} m${da%90?` · ${da}°`:''}`,...s);}guideDraw();}});};
 cv.onpointerup=cv.onpointercancel=e=>{if(touches.has(e.pointerId)){touches.delete(e.pointerId);gPrev=null;if(!touches.size&&gBg){gBg=0;save();}}
   if(!act||act.id!==e.pointerId)return;const a=act;act=null;
@@ -698,7 +703,7 @@ cv.onpointerup=cv.onpointercancel=e=>{if(touches.has(e.pointerId)){touches.delet
   if(e.type==='pointercancel'){if(a.org)save();draw();return;}
   const b=a.pts[a.pts.length-1],tap=a.pts.every(q=>Math.hypot(q[0]-a.a[0],q[1]-a.a[1])*V.z<8),k=pal(penId).kind;   /* 톡 = 펜이 거의 안 움직임 (0·8 처럼 제자리로 돌아오는 획은 톡 아님) */
   if(tool==='area')mkArea(a,tap);
-  else if(tool==='mem'){if(tap){penId=penAt('col').id;mkCol(a.a);}else{penId=penAt('line').id;mkPoly(a.pts);}}
+  else if(tool==='mem'){if(tap){penId=penAt('col').id;mkCol(a.a);}else{penId=penAt('line').id;mkPoly(liftTrim(a,e.timeStamp),a);}}
   else if(tool==='sel'&&a.g){if(!a.org){grp=null;const h=hitSel(a.a);sel=h&&{k:h.k,i:h.i};if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}}
   else if(tool==='sel'&&a.las&&!tap){const L=lassoHit(pg(),a.pts);lasso=false;if(L.length)grp={it:L};else toast('걸린 부재가 없습니다 — 부재에 닿게 둘러 주세요');ui();}
   else if(tool==='sel'&&tap&&!a.drag)dimNumTap(a.a);

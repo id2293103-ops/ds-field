@@ -719,7 +719,7 @@ cv.onpointerup=cv.onpointercancel=e=>{if(touches.has(e.pointerId)){touches.delet
   const b=a.pts[a.pts.length-1],tap=a.pts.every(q=>Math.hypot(q[0]-a.a[0],q[1]-a.a[1])*V.z<8),k=pal(penId).kind;   /* 톡 = 펜이 거의 안 움직임 (0·8 처럼 제자리로 돌아오는 획은 톡 아님) */
   if(tool==='area')mkArea(a,tap);
   else if(tool==='mem'){if(tap){penId=penAt('col').id;mkCol(a.a);}else{penId=penAt('line').id;mkPoly(liftTrim(a,e.timeStamp),a);}}
-  else if(tool==='sel'&&a.mir){if(tap)return toast('축은 끌어서 그어 주세요');mirDo(mirAxis(a,b));}
+  else if(tool==='sel'&&a.mir){if(tap)toast('축은 끌어서 그어 주세요');else mirDo(mirAxis(a,b));}
   else if(tool==='sel'&&a.g){if(!a.org){grp=null;const h=hitSel(a.a);sel=h&&{k:h.k,i:h.i};if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}}
   else if(tool==='sel'&&a.las&&!tap){const L=lassoHit(pg(),a.pts);lasso=false;if(L.length)grp={it:L};else toast('걸린 부재가 없습니다 — 부재에 닿게 둘러 주세요');ui();}
   else if(tool==='sel'&&tap&&!a.drag)dimNumTap(a.a);
@@ -1098,7 +1098,7 @@ function coDlg(){const c=coGet();openDlg(`<h3>🏢 도곽 — 회사 정보</h3>
   <label>주소 · 전화 (한 줄씩)</label><textarea id="cA" rows="4" style="width:100%;font-size:15px">${esc(c.a||'')}</textarea><label>검토 (서명 줄)</label><input id="cR" value="${esc(c.r||'')}" placeholder="대표이사/기술사 ○○○ (인)">
   <div class="row"><button id="cOk" class="on">저장</button><button id="cX">닫기</button></div>`,m=>{const q=s=>m.querySelector(s);q('#cX').onclick=()=>dlg.close();
   q('#cOk').onclick=()=>{try{localStorage.setItem('ds_field_co',JSON.stringify({n:q('#cN').value.trim(),e:q('#cE').value.trim(),a:q('#cA').value.trim(),r:q('#cR').value.trim()}));}catch(e){}dlg.close();toast('도곽 회사 정보 저장 — 📐 CAD 도면 표제란에 들어갑니다');};});}
-const korFl=L=>{const n=L.map(x=>(String(x).match(/^(\d+)F?$/i)||[])[1]);if(L.length>1&&n.every(Boolean))return`지상 ${Math.min(...n)}~${Math.max(...n)}층`;
+const korFl=L=>{const n=L.map(x=>(String(x).match(/^(\d+)F?$/i)||[])[1]);if(L.length>1&&n.every(Boolean)&&Math.max(...n)-Math.min(...n)===L.length-1)return`지상 ${Math.min(...n)}~${Math.max(...n)}층`;
   return L.map(x=>{const s=String(x),b=s.match(/^B(\d+)F?$/i),a=s.match(/^(\d+)F?$/i);return b?`지하 ${b[1]}층`:a?`지상 ${a[1]}층`:/^(R|RF|ROOF|지붕)/i.test(s)?'지붕층':/^PH/i.test(s)?'옥탑층':s;}).join(', ');};   /* 1F → 지상 1층 · B1F → 지하 1층 */
 const wallT=k=>{const b=String(k.spec).match(/^\s*(\d(?:\.\d)?)\s*B\s*$/i);return b?Math.round(b[1]*200-10):parseFloat((String(k.spec).match(/\d+(\.\d+)?/)||[])[0])||200;};   /* 벽 두께 mm (조적 1.0B = 190 · 0.5B = 90) */
 /* 내보낼 때만 하는 정리 (그림은 그대로 둠): 똑같이 겹쳐 그은 부재는 하나로 · 0.25 m 안쪽으로 어긋난 가로·세로 줄은 한 줄로 (살짝 기운 것은 곧게) · 0.25 m 안쪽으로 떨어진 끝은 가까운 끝·선에 붙임
@@ -1168,10 +1168,11 @@ function dxfOut(){
     return{p,A:bounds(p),B:xs.length?[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]:null};}).filter(o=>o.A);
   if(!PG.length)throw new Error('그린 것이 없습니다');
   const MK=markMap(),PL=PG.filter(o=>o.p.type==='plan'),GA=PL.length?[0,1,2,3].map(i=>(i<2?Math.min:Math.max)(...PL.map(o=>o.A[i]))):null;
-  /* 왼쪽 아래 표: 부재 리스트 (ITEM · MARK · SIZE) 위에 층고표 · 미표기 벽체 = 가장 많이 쓴 벽 (그 벽엔 이름 안 씀) */
+  /* 왼쪽 아래 표: 부재 리스트 (ITEM · MARK · SIZE, 길이로 나눈 보는 L= 도) 위에 층고표 · 미표기 벽체 = 가장 많이 쓴 벽 (그 벽엔 이름 안 씀)
+     ponytail: 표는 한 줄로만 — 부재명이 50개 넘게 나오면 도곽 위로 넘침 (그때 두 칸으로 나눌 것) */
   const fRows=D.floors.filter(f=>parseFloat(f.h)>0).map(f=>[f.n,Math.round(parseFloat(f.h)*1000).toLocaleString('en-US')]),mRows=[];
   [['COLUMN',/^S?C$/],['GIRDER',/^C?G$/],['BEAM',/^C?B$/],['WALL',/^W$/],['BRICK',/^MW$/],['PARAPET',/^PA$/]].forEach(([it,re])=>{const ns=Object.keys(MK.info).filter(n=>re.test(n.replace(/\d+$/,''))).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));if(!ns.length)return;
-    if(mRows.length)mRows.push(['','','']);ns.forEach((n,i)=>{const d=MK.info[n].replace(/ L=.*$/,'');mRows.push([i?'':it,n,d==='(규격 없음)'?'-':it==='WALL'?'THK '+(parseFloat((d.match(/\d+(\.\d+)?/)||[])[0])||200):d.replace(/(\d)X(?=\d)/g,'$1x')]);});});
+    if(mRows.length)mRows.push(['','','']);ns.forEach((n,i)=>{const d=MK.info[n];mRows.push([i?'':it,n,d==='(규격 없음)'?'-':it==='WALL'?'THK '+(parseFloat((d.match(/\d+(\.\d+)?/)||[])[0])||200):d.replace(/(\d)X(?=\d)/g,'$1x')]);});});
   const wLen={};PL.forEach(o=>o.p.hl.forEach(s=>{const n=MK.m.get(s);if(n&&/^W\d/.test(n))wLen[n]=(wLen[n]||0)+sLen(s);}));const defW=Object.keys(wLen).sort((a,b)=>wLen[b]-wLen[a])[0];
   const TT=(mRows.length||fRows.length)?1398+(mRows.length?568+mRows.length*410:0)+(mRows.length&&fRows.length?415:0)+(fRows.length?568+fRows.length*410:0):0;
   /* 도곽 그림 칸 (1/100 mm): x 300~35700 · y 2900(⊕ 제목 띠 위)~26300 — 표가 있으면 표 오른쪽이나 위로 */
@@ -1300,7 +1301,7 @@ $('bShare').onclick=async()=>{const o=dxfFile();if(!o)return;
       toast(t==='text/plain'?'캐드 도면을 보냈습니다 (.txt 로 — 받은 쪽에서 이름 끝 .txt 를 지우고 여세요)':'캐드 도면을 보냈습니다');}catch(e){if(e.name!=='AbortError')toast('보내기 실패: '+e.message);}return;}}
   saveBlob(new Blob([o.dxf],{type:'application/dxf'}),o.name);toast('이 기기는 바로 보내기를 못 해서 저장했습니다 (다운로드 폴더)');};
 $('fOpen').onchange=async e=>{const f=e.target.files[0];if(!f)return;let d;try{d=JSON.parse(await f.text());}catch(err){return alert('JSON 을 읽지 못했습니다');}
-  if(!d||!/^DS-FIELD-[12]$/.test(d.fmt)||!Array.isArray(d.pages)||!d.pages.length)return alert('현장야장 저장 파일이 아닙니다 — 지금 그림은 그대로입니다');
+  if(!d||!/^DS-FIELD-[12]$/.test(d.fmt)||!Array.isArray(d.pages)||!d.pages.length||(d.fmt==='DS-FIELD-2'&&!(Array.isArray(d.pal)&&d.pal.length)))return alert('현장야장 저장 파일이 아닙니다 — 지금 그림은 그대로입니다');
   if(!confirm('지금 그림을 이 파일로 바꿀까요? (지금 것은 📥 임시저장 목록에 넣어 둡니다)'))return;
   if(hasWork())await draftSave(1);if(d.fmt==='DS-FIELD-1')D=fromFile(d);else{delete d.fmt;delete d.app;delete d.id;D=migrate(d);}P=0;penId=D.pal[0].id;undo=[];redo=[];save();ui();fit();toast('열었습니다 — 전에 그리던 것은 🗂 임시저장 목록에');};
 async function newSite(){if(!confirm('새 현장을 시작할까요?\n지금 그림은 📥 임시저장 목록에 넣어 둡니다.'))return;if(hasWork())await draftSave(1);D=newDoc();P=0;penId='w1';undo=[];redo=[];trk=[];save();ui();fit();};

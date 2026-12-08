@@ -1082,6 +1082,7 @@ function checkOut(cad){const o=[],seen={};D.pages.forEach(p=>{const nm=flLabel(p
   if(p.type==='plan'){if(!pageFl(p).length)o.push(`${nm}: 층을 안 골랐습니다 (🗂 쪽 관리)`);pageFl(p).forEach(n=>{if(seen[n])o.push(`${n} 층이 두 쪽에 다 체크됨`);seen[n]=1;});}
   const nb=p.dims.reduce((a,d)=>a+d.v.filter(v=>!v).length,0);if(nb)o.push(`${nm}: 치수 숫자 빈칸 ${nb}`);});
   if(cad){const used=new Set();D.pages.forEach(p=>p.hl.concat(p.cols).forEach(x=>used.add(x.p)));const ns=D.pal.filter(k=>used.has(k.id)&&!k.spec&&k.kind!=='truss');   /* 캐드는 규격 크기대로 그림 */
+    const nh=D.pages.some(p=>p.type==='plan')?D.floors.filter(f=>lvl(f.n)<1e4&&!(parseFloat(f.h)>0)).map(f=>f.n):[];if(nh.length)o.push(`층고가 빈 층 ${nh.join('·')} — 단면도(A-A'·B-B')는 빠집니다 (☰ → 층고표)`);
     if(ns.length)o.push(`규격을 안 넣은 색 ${ns.length}개 (${[...new Set(ns.map(k=>KIND[k.kind]))].join('·')}) — 기본 크기(벽 200 · 보 폭 300 · 기둥 400 · 파라펫 200x1000)로 그려집니다`);}
   return o;}
 /* 내보내기 준비: 빠진 것 확인 → 파일 이름·내용 */
@@ -1179,13 +1180,55 @@ function dxfOut(){
     if(mRows.length)mRows.push(['','','']);ns.forEach((n,i)=>{const d=MK.info[n];mRows.push([i?'':it,n,d==='(규격 없음)'?'-':it==='WALL'?'THK '+(parseFloat((d.match(/\d+(\.\d+)?/)||[])[0])||200):d.replace(/(\d)X(?=\d)/g,'$1x')]);});});
   const wLen={};PL.forEach(o=>o.p.hl.forEach(s=>{const n=MK.m.get(s);if(n&&/^W\d/.test(n))wLen[n]=(wLen[n]||0)+sLen(s);}));const defW=Object.keys(wLen).sort((a,b)=>wLen[b]-wLen[a])[0];
   const TT=(mRows.length||fRows.length)?1398+(mRows.length?568+mRows.length*410:0)+(mRows.length&&fRows.length?415:0)+(fRows.length?568+fRows.length*410:0):0;
+  /* ── 단면도 A-A'(가로)·B-B'(세로) — 맨 위층 쪽 기준, 칸 가운데로 자름 (보·벽 줄을 따라 자르지 않게) · 층마다 그 층 쪽에서 잘린 기둥·벽·파라펫 + 그 쪽 보(= 위층 바닥 밑) · 층고표대로 쌓음 (가장 낮은 지상층 바닥 = G.L.)
+     ponytail: 자르는 자리는 자동 하나 (고르는 UI 없음) · 계단·트러스는 단면에 안 그림 · 층고가 빈 층이 있으면 단면도 없음 (checkOut 이 알림) */
+  const FLS=D.floors.slice().sort((a,b)=>lvl(a.n)-lvl(b.n)),isR=n=>lvl(n)>=1e4,
+    TOP=PL.filter(o=>!o.p.low&&o.B&&pageFl(o.p).length).sort((a,b)=>lvl(pageFl(b.p).slice(-1)[0])-lvl(pageFl(a.p).slice(-1)[0]))[0];
+  if(TOP&&FLS.some(f=>!isR(f.n))&&FLS.every(f=>isR(f.n)||parseFloat(f.h)>0)){const ZS={},g0=FLS.find(f=>lvl(f.n)>=1)||FLS[0],SLB=parseFloat(D.slab)||150;let z=0;
+    FLS.forEach(f=>{ZS[f.n]=z;if(!isR(f.n))z+=parseFloat(f.h)*1000;});const GL=ZS[g0.n],ZR=z-GL;FLS.forEach(f=>ZS[f.n]-=GL);
+    const LV=FLS.map(f=>[isR(f.n)?'ROOF':f.n,ZS[f.n]]).concat(FLS.some(f=>isR(f.n))?[]:[['ROOF',ZR]]),
+      ST=FLS.map(f=>({z0:ZS[f.n],z1:ZS[f.n]+(isR(f.n)?0:parseFloat(f.h)*1000),pg:PL.find(o=>!o.p.low&&pageFl(o.p).includes(f.n))}));
+    let si=PG.map(o=>o.p.type).lastIndexOf('plan')+1;
+    [0,1].forEach(j=>{const kc=j?0:1,uc=1-kc,AX=autoAxes(TOP.p),ax=(j?AX.xs:AX.ys).slice().sort((a,b)=>a-b),bb=TOP.B,mid=(bb[kc]+bb[kc+2])/2;
+      let c=mid;for(let i=0;i+1<ax.length;i++){const m=(ax[i]+ax[i+1])/2;if(!i||Math.abs(m-mid)<Math.abs(c-mid))c=m;}
+      const cutP=p=>{const o=[];p.cols.forEach(cl=>{const G=colGeom(cl),wu=uc?G.h:G.w,v=uc?cl.y:cl.x;if(Math.abs((kc?cl.y:cl.x)-c)<=(kc?G.h:G.w)/2/U)o.push({t:'col',u0:v*U-wu/2,u1:v*U+wu/2});});
+        p.hl.forEach(s=>{const kd=pal(s.p),K=kd.kind,P=sPts(s);if(K==='truss')return;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],da=a[kc]-c,db=b[kc]-c;if(da*db>0||da===db)continue;
+          const u=(a[uc]+(b[uc]-a[uc])*da/(da-db))*U,sn=Math.abs(b[kc]-a[kc])/Math.hypot(b[0]-a[0],b[1]-a[1]),T=K==='para'?paTH(kd)[0]:isWK(K)?wallT(kd):secBD(kd)[0],w=T/Math.max(sn,.3);
+          o.push({t:K,u0:u-w/2,u1:u+w/2,d:K==='beam'?secBD(kd)[1]:0,ph:K==='para'?paTH(kd)[1]:0});}});return o;};
+      const SS=ST.map(s=>Object.assign({cut:s.pg?cutP(s.pg.p):[]},s)),all=SS.flatMap(s=>s.cut);if(!all.length)return;
+      const u0=Math.min(...all.map(q=>q.u0)),u1=Math.max(...all.map(q=>q.u1)),zb=Math.min(...SS.map(s=>s.z0))-SLB,zt=Math.max(ZR,...SS.flatMap(s=>s.cut.filter(q=>q.t==='para').map(q=>s.z0+q.ph))),
+        L='AB'[j],W=u1-u0,H=zt-zb;
+      PG.splice(si++,0,{sec:L+'-'+L+"' 단면도",p:{type:'sec',pen:[],marks:[],photos:[]},S:{j,c,L,SS,u0,u1,zb,zt,LV,SLB,AXu:(j?AX.ys:AX.xs).map(v=>v*U).filter(v=>v>u0-1&&v<u1+1)},
+        ext:q=>[-5600*q,-700*q,W+4100*q,H+3300*q]});});}
+  /* 단면도 그리기 — 회사 단면도 모양: 슬래브·보·기둥·벽 = 0-S-단면도 · 레벨 ▽ + 층 이름 · 레벨선·축선 = 중심선 · G.L. · 층고·축 치수 · 오른쪽 위 KEY MAP */
+  const secDraw=(o,P0,sx)=>{const S=o.S,LY='0-S-단면도',SLB=S.SLB,Xs=u=>u-S.u0+P0[0]+sx,Ys=z=>z-S.zb+P0[1],ln=(a,b,c,d,L)=>line(Xs(a),Ys(b),Xs(c),Ys(d),L||LY),
+      sub=(a,b,iv)=>iv.reduce((r,[x,y])=>r.flatMap(([p,q])=>y<=p||x>=q?[[p,q]]:[[p,x],[y,q]].filter(([m,n])=>n-m>1)),[[a,b]]);   /* [a,b] 에서 보 자리 빼기 */
+    S.SS.forEach((s,i)=>{const C=s.cut,BM=C.filter(q=>q.t==='beam'),VC=C.filter(q=>q.t==='col'||isWK(q.t)),a=Math.min(...C.map(q=>q.u0)),b=Math.max(...C.map(q=>q.u1)),t=s.z1;
+      if(t-s.z0>SLB){VC.forEach(q=>{const top=t-Math.max(SLB,...BM.filter(m=>m.u0<q.u1&&m.u1>q.u0).map(m=>m.d));ln(q.u0,s.z0,q.u0,top);ln(q.u1,s.z0,q.u1,top);});   /* 기둥·벽: 바닥 ~ 위 슬래브(보) 밑 */
+        BM.forEach(q=>{const d=t-q.d;ln(q.u0,t-SLB,q.u0,d);ln(q.u0,d,q.u1,d);ln(q.u1,d,q.u1,t-SLB);});   /* 보: 슬래브 밑으로 춤만큼 */
+        if(C.length){ln(a,t,b,t);sub(a,b,BM.map(q=>[q.u0,q.u1])).forEach(([m,n])=>ln(m,t-SLB,n,t-SLB));ln(a,t-SLB,a,t);ln(b,t-SLB,b,t);}}   /* 위 슬래브 */
+      C.filter(q=>q.t==='para').forEach(q=>{const h=s.z0+q.ph;ln(q.u0,s.z0,q.u0,h);ln(q.u0,h,q.u1,h);ln(q.u1,h,q.u1,s.z0);});   /* 파라펫 = 이 층 바닥 위 */
+      if(!i&&C.length){ln(a,s.z0,b,s.z0);ln(a,s.z0-SLB,b,s.z0-SLB);ln(a,s.z0-SLB,a,s.z0);ln(b,s.z0-SLB,b,s.z0);}});   /* 맨 아래 바닥판 */
+    const xm=S.u0-1300*k;S.LV.forEach(([n,z])=>{const x=Xs(xm),y=Ys(z);pline([[x,y],[x+250*k,y+435*k],[x-250*k,y+435*k]],true,LY);text(x,y+572*k,318*k,n,LY,{ha:1});line(x,y,Xs(S.u1+1200*k),y,'0-S-CEN');});
+    const yg=Ys(0),xg=Xs(S.u1+2800*k);line(Xs(S.u0-5500*k),yg,Xs(S.u0),yg,LY);line(Xs(S.u1),yg,Xs(S.u1+3600*k),yg,LY);pline([[xg,yg],[xg+250*k,yg+435*k],[xg-250*k,yg+435*k]],true,LY);text(xg,yg+572*k,318*k,'G.L.',LY,{ha:1});
+    S.AXu.forEach(v=>line(Xs(v),Ys(S.zb-500*k),Xs(v),Ys(S.zt+1000*k),'0-S-CEN'));
+    const zl=[...new Set(S.LV.map(q=>q[1]))].sort((a,b)=>a-b),xp=Xs(S.u0-1900*k);for(let i=0;i+1<zl.length;i++)dim(xp,Ys(zl[i]),xp,Ys(zl[i+1]),Xs(S.u0-3100*k),true,sc);if(zl.length>2)dim(xp,Ys(zl[0]),xp,Ys(zl[zl.length-1]),Xs(S.u0-4300*k),true,sc);
+    const yp=Ys(S.zt+500*k);for(let i=0;i+1<S.AXu.length;i++)dim(Xs(S.AXu[i]),yp,Xs(S.AXu[i+1]),yp,Ys(S.zt+1600*k),false,sc);if(S.AXu.length>2)dim(Xs(S.AXu[0]),yp,Xs(S.AXu[S.AXu.length-1]),yp,Ys(S.zt+2700*k),false,sc);
+    /* KEY MAP: 맨 위층 쪽 부재 중심선 + 자른 줄 (A ― A') */
+    const Q=(bx,by)=>[sx+bx*k,by*k],K0=[30600,21900,35300,25600],kb=TOP.B,f=Math.min(3500/((kb[2]-kb[0])*U||1),2500/((kb[3]-kb[1])*U||1)),mx=(K0[0]+K0[2])/2,my=(K0[1]+K0[3])/2-150,
+      PQ=(x,y)=>Q(mx+(x-(kb[0]+kb[2])/2)*U*f,my-(y-(kb[1]+kb[3])/2)*U*f);
+    [[K0[0],K0[1],K0[2],K0[1]],[K0[2],K0[1],K0[2],K0[3]],[K0[0],K0[3],K0[0],K0[1]],[K0[0],K0[3],mx-650,K0[3]],[mx+650,K0[3],K0[2],K0[3]]].forEach(([a,b,c,d])=>line(...Q(a,b),...Q(c,d),LY));text(...Q(mx,K0[3]),222*k,'KEY MAP',LY,{ha:1,va:2});
+    TOP.p.hl.forEach(s=>pline(sPts(s).map(q=>PQ(q[0],q[1])),false,LY));TOP.p.cols.forEach(cl=>{const c=PQ(cl.x,cl.y),r=40*k;pline([[c[0]-r,c[1]-r],[c[0]+r,c[1]-r],[c[0]+r,c[1]+r],[c[0]-r,c[1]+r]],true,LY);});
+    const e=380/(U*f),A1=S.j?PQ(S.c,kb[1]-e):PQ(kb[0]-e,S.c),A2=S.j?PQ(S.c,kb[3]+e):PQ(kb[2]+e,S.c),tk=S.j?[260*k,0]:[0,-260*k];
+    pline([[A1[0]+tk[0],A1[1]+tk[1]],A1,A2,[A2[0]+tk[0],A2[1]+tk[1]]],false,LY);
+    text(A1[0]-(S.j?0:200*k),A1[1]+(S.j?200*k:0),222*k,S.L,LY,{ha:1,va:2});text(A2[0]+(S.j?0:200*k),A2[1]-(S.j?200*k:0),222*k,S.L+"'",LY,{ha:1,va:2});};
   /* 도곽 그림 칸 (1/100 mm): x 300~35700 · y 2900(⊕ 제목 띠 위)~26300 — 표가 있으면 표 오른쪽이나 위로 */
-  const ext=(o,k)=>{const pl=o.p.type==='plan',A=pl?GA:o.A,B=o.B,M=3300*k,w=(A[2]-A[0])*U,h=(A[3]-A[1])*U;
+  const ext=(o,k)=>{if(o.sec)return o.ext(k);const pl=o.p.type==='plan',A=pl?GA:o.A,B=o.B,M=3300*k,w=(A[2]-A[0])*U,h=(A[3]-A[1])*U;
     return B?[Math.min(0,(B[0]-A[0])*U-M),Math.min(0,(A[3]-B[3])*U-(pl?700*k:0)),Math.max(w,(B[2]-A[0])*U+(pl?700*k:0)),Math.max(h,(A[3]-B[1])*U+M)]:[0,0,w,h];};
-  const place=(E,k,tb)=>{const w=E[2]-E[0],h=E[3]-E[1];for(const r of[[300,2900,35700,26300]].concat(tb?[[6645,2900,35700,26300],[300,tb+400,35700,26300]]:[])){if(w>(r[2]-r[0])*k||h>(r[3]-r[1])*k)continue;
+  const place=(E,k,tb,rg)=>{const w=E[2]-E[0],h=E[3]-E[1];for(const r of rg||[[300,2900,35700,26300]].concat(tb?[[6645,2900,35700,26300],[300,tb+400,35700,26300]]:[])){if(w>(r[2]-r[0])*k||h>(r[3]-r[1])*k)continue;
       const ox=(r[0]+r[2])/2*k-(E[0]+E[2])/2,oy=(r[1]+r[3])/2*k-(E[1]+E[3])/2;if(tb&&r[0]===300&&r[1]===2900&&E[0]+ox<6645*k&&E[1]+oy<(tb+400)*k)continue;return[ox,oy];}return null;};
   let N,k,PLC;for(N of[100,150,200,250,300,400,500,600,800,1000,1500,2000]){k=N/100;const EP=PL.length?PL.map(o=>ext(o,k)).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]):null;
-    PLC=PG.map(o=>o.p.type==='plan'?place(EP,k,TT):place(ext(o,k),k,0));if(PLC.every(Boolean))break;}
+    PLC=PG.map(o=>o.p.type==='plan'?place(EP,k,TT):place(ext(o,k),k,0,o.sec&&[[300,2900,30000,26300]]));   /* 단면도는 KEY MAP 왼쪽 */if(PLC.every(Boolean))break;}
   PLC=PLC.map(v=>v||[300*k,2900*k]);const sc=200*k;   /* 1/2000 에도 안 들어가면 그냥 넘침 */
   const ptl=(()=>{const W=t=>[...t].reduce((a,c)=>a+(c.charCodeAt(0)>0x3000?1:.55),0),o=[];String(D.site||'').trim().split(/\s+/).filter(Boolean).forEach(t=>{if(o.length&&W(o[o.length-1]+' '+t)<=11)o[o.length-1]+=' '+t;else o.push(t);});
     if(o.length&&!/공사$/.test(D.site.trim()))o.push('해체공사');return o.slice(0,4);})(),co=coGet();   /* PROJECT TITLE = 현장명 줄 나눔 + 해체공사 */
@@ -1247,6 +1290,7 @@ function dxfOut(){
       xs.forEach(x=>{const a=S(x,yb),b=S(x,top);line(a[0],a[1],b[0],b[1],SL);});const cell=(r,y)=>r.forEach((t,j)=>t&&T2((xs[j]+xs[j+1])/2,y,164,t,'0-S-TEXT',{ha:1,va:2}));
       cell(hd,top-284);rows.forEach((r,i)=>cell(r,yb+(rows.length-1-i)*410+205));return top;};
     if(plan){let y=1398;if(mRows.length)y=tab([553,2185,2999,6245],y,['ITEM','MARK','SIZE'],mRows)+415;if(fRows.length)tab([553,2185,6245],y,['층','높  이'],fRows);if(defW)T2(717,440,164,`*미표기 벽체: ${defW}`,'0-S-TEXT');}
+    if(o.sec)secDraw(o,PLC[pi],sx);
     ptl.forEach((t,i)=>T2(37989,24951+((ptl.length-1)/2-i)*470,282,t,SL,{ha:1,va:2}));
     if(co.n)T2(37989,9789,184,co.n,SL,{ha:1,va:2});if(co.e)T2(37989,9523,117,co.e,SL,{ha:1,va:2});(co.a||'').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5).forEach((t,i)=>T2(37989,8874-i*380,153,t,SL,{ha:1,va:2}));
     if(co.r)T2(36283,5130,154,co.r,SL,{va:2});T2(38552,6830,154,D.date,SL,{ha:1,va:2});T2(38040,2304,184,'1/'+N/2,SL,{va:2});T2(38040,1978,184,'1/'+N,SL,{va:2});T2(38040,1259,184,String(pi+1).padStart(2,'0'),SL,{va:2});});
@@ -1266,7 +1310,7 @@ function dxfOut(){
   const tbl=(nm,n,body,ex)=>{g(0,'TABLE');g(2,nm);g(5,hT[nm]);g(330,0);g(100,'AcDbSymbolTable');g(70,n);if(ex)ex();if(body)body();g(0,'ENDTAB');};
   const rec=(tp,sub,nm,hc)=>{g(0,tp);g(hc||5,H());g(330,hT[tp]);g(100,'AcDbSymbolTableRecord');g(100,sub);g(2,nm);g(70,0);};
   const LTD=[['ByBlock','',[]],['ByLayer','',[]],['Continuous','Solid line',[]],['CENTER','Center ____ _ ____',[12.7,-2.54,2.54,-2.54]],['DASHED','Dashed __ __ __',[3.175,-1.5875]],['HIDDEN','Hidden _ _ _',[1.5875,-0.79375]],['HIDDEN2','Hidden (.5x) _ _ _',[0.79375,-0.396875]]];
-  const LAY=[['0',7],['0-S-COL',2],['0-S-WALL',2],['0-S-GIR',3,'DASHED'],['0-S-CEN',1,'CENTER'],['0-S-DIM',8,0,5],['0-S-TEXT',7],['0-S-COL NAME',6],['0-S-GIR NAME',3],['0-S-SHEET',7],['1313',7],['0-S-WALL NAME',5],['0-S-TRUSS',40],['0-S-PARAPET',30],['0-S-BRICK',32],['0-S-STAIR',7],['0-S-SLAB',7],['0-S-SLAB NAME',4],['0-S-SKETCH',1],[ML,10]];   /* 사내 템플릿 색·선종류 */
+  const LAY=[['0',7],['0-S-COL',2],['0-S-WALL',2],['0-S-GIR',3,'DASHED'],['0-S-CEN',1,'CENTER'],['0-S-DIM',8,0,5],['0-S-TEXT',7],['0-S-COL NAME',6],['0-S-GIR NAME',3],['0-S-SHEET',7],['1313',7],['0-S-WALL NAME',5],['0-S-TRUSS',40],['0-S-PARAPET',30],['0-S-BRICK',32],['0-S-STAIR',7],['0-S-SLAB',7],['0-S-SLAB NAME',4],['0-S-SKETCH',1],['0-S-단면도',7,0,5],[ML,10]];   /* 사내 템플릿 색·선종류 */
   g(0,'SECTION');g(2,'TABLES');tbl('VPORT',0);
   tbl('LTYPE',LTD.length,()=>LTD.forEach(([nm,ds,pt])=>{rec('LTYPE','AcDbLinetypeTableRecord',nm);g(3,ds);g(72,65);g(73,pt.length);g(40,r3(pt.reduce((a,v)=>a+Math.abs(v),0)));pt.forEach(v=>{g(49,v);g(74,0);});}));
   tbl('LAYER',LAY.length,()=>LAY.forEach(([nm,cc,lt,lw])=>{rec('LAYER','AcDbLayerTableRecord',esc(nm));g(62,cc);g(6,lt||'Continuous');g(370,lw||-3);g(390,hPH);}));

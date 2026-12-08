@@ -1169,24 +1169,24 @@ function dxfOut(){
   const fRows=D.floors.filter(f=>parseFloat(f.h)>0).map(f=>[f.n,Math.round(parseFloat(f.h)*1000).toLocaleString('en-US')]),mRows=[];
   [['COLUMN',/^S?C$/],['GIRDER',/^C?G$/],['BEAM',/^C?B$/],['WALL',/^W$/],['BRICK',/^MW$/],['PARAPET',/^PA$/]].forEach(([it,re])=>{const ns=Object.keys(MK.info).filter(n=>re.test(n.replace(/\d+$/,''))).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));if(!ns.length)return;
     if(mRows.length)mRows.push(['','','']);ns.forEach((n,i)=>{const d=MK.info[n];mRows.push([i?'':it,n,d==='(규격 없음)'?'-':it==='WALL'?'THK '+(parseFloat((d.match(/\d+(\.\d+)?/)||[])[0])||200):d.replace(/(\d)X(?=\d)/g,'$1x')]);});});
-  const wLen={};PL.forEach(o=>o.p.hl.forEach(s=>{const n=MK.m.get(s);if(n&&/^W\d/.test(n))wLen[n]=(wLen[n]||0)+sLen(s);}));const defW=Object.keys(wLen).sort((a,b)=>wLen[b]-wLen[a])[0];
+  const wLen={};PL.forEach(o=>!o.p.low&&o.p.hl.forEach(s=>{const n=MK.m.get(s);if(n&&/^W\d/.test(n))wLen[n]=(wLen[n]||0)+sLen(s);}));const defW=Object.keys(wLen).sort((a,b)=>wLen[b]-wLen[a])[0];
   const TT=(mRows.length||fRows.length)?1398+(mRows.length?568+mRows.length*410:0)+(mRows.length&&fRows.length?415:0)+(fRows.length?568+fRows.length*410:0):0;
   /* ── 단면도 A-A'(가로)·B-B'(세로) — 맨 위층 쪽 기준, 칸 가운데로 자름 (보·벽 줄을 따라 자르지 않게) · 층마다 그 층 쪽에서 잘린 기둥·벽·파라펫 + 그 쪽 보(= 위층 바닥 밑) · 층고표대로 쌓음 (가장 낮은 지상층 바닥 = G.L.)
      ponytail: 자르는 자리는 자동 하나 (고르는 UI 없음) · 계단·트러스는 단면에 안 그림 · 층고가 빈 층이 있으면 단면도 없음 (checkOut 이 알림) */
   const FLS=D.floors.slice().sort((a,b)=>lvl(a.n)-lvl(b.n)),isR=n=>lvl(n)>=1e4,
-    TOP=PL.filter(o=>!o.p.low&&o.B&&pageFl(o.p).length).sort((a,b)=>lvl(pageFl(b.p).slice(-1)[0])-lvl(pageFl(a.p).slice(-1)[0]))[0];
+    TOP=PL.filter(o=>!o.p.low&&o.B&&pageFl(o.p).length).sort((a,b)=>lvl(pageFl(b.p).slice(-1)[0])-lvl(pageFl(a.p).slice(-1)[0]))[0],TPd=TOP&&tidied(TOP.p,MK.m);   /* 단면도도 평면과 같은 정리본 (치수가 평면과 같게) */
   if(TOP&&FLS.some(f=>!isR(f.n))&&FLS.every(f=>isR(f.n)||parseFloat(f.h)>0)){const ZS={},g0=FLS.find(f=>lvl(f.n)>=1)||FLS[0],SLB=parseFloat(D.slab)||150;let z=0;
     FLS.forEach(f=>{ZS[f.n]=z;if(!isR(f.n))z+=parseFloat(f.h)*1000;});const GL=ZS[g0.n],ZR=z-GL;FLS.forEach(f=>ZS[f.n]-=GL);
     const LV=FLS.map(f=>[isR(f.n)?'ROOF':f.n,ZS[f.n]]).concat(FLS.some(f=>isR(f.n))?[]:[['ROOF',ZR]]),
-      ST=FLS.map(f=>({z0:ZS[f.n],z1:ZS[f.n]+(isR(f.n)?0:parseFloat(f.h)*1000),pg:PL.find(o=>!o.p.low&&pageFl(o.p).includes(f.n))}));
+      ST=FLS.map(f=>({z0:ZS[f.n],z1:ZS[f.n]+(isR(f.n)?0:parseFloat(f.h)*1000),pg:PL.find(o=>!o.p.low&&pageFl(o.p).includes(f.n))})).map(s=>Object.assign(s,{tp:s.pg&&tidied(s.pg.p,MK.m)}));
     let si=PG.map(o=>o.p.type).lastIndexOf('plan')+1;
-    [0,1].forEach(j=>{const kc=j?0:1,uc=1-kc,AX=autoAxes(TOP.p),ax=(j?AX.xs:AX.ys).slice().sort((a,b)=>a-b),bb=TOP.B,mid=(bb[kc]+bb[kc+2])/2;
+    [0,1].forEach(j=>{const kc=j?0:1,uc=1-kc,AX=autoAxes(TPd),ax=(j?AX.xs:AX.ys).slice().sort((a,b)=>a-b),bb=TOP.B,mid=(bb[kc]+bb[kc+2])/2;
       let c=mid;for(let i=0;i+1<ax.length;i++){const m=(ax[i]+ax[i+1])/2;if(!i||Math.abs(m-mid)<Math.abs(c-mid))c=m;}
       const cutP=p=>{const o=[];p.cols.forEach(cl=>{const G=colGeom(cl),wu=uc?G.h:G.w,v=uc?cl.y:cl.x;if(Math.abs((kc?cl.y:cl.x)-c)<=(kc?G.h:G.w)/2/U)o.push({t:'col',u0:v*U-wu/2,u1:v*U+wu/2});});
         p.hl.forEach(s=>{const kd=pal(s.p),K=kd.kind,P=sPts(s);if(K==='truss')return;for(let i=0;i+1<P.length;i++){const a=P[i],b=P[i+1],da=a[kc]-c,db=b[kc]-c;if(da*db>0||da===db)continue;
           const u=(a[uc]+(b[uc]-a[uc])*da/(da-db))*U,sn=Math.abs(b[kc]-a[kc])/Math.hypot(b[0]-a[0],b[1]-a[1]),T=K==='para'?paTH(kd)[0]:isWK(K)?wallT(kd):secBD(kd)[0],w=T/Math.max(sn,.3);
           o.push({t:K,u0:u-w/2,u1:u+w/2,d:K==='beam'?secBD(kd)[1]:0,ph:K==='para'?paTH(kd)[1]:0});}});return o;};
-      const SS=ST.map(s=>Object.assign({cut:s.pg?cutP(s.pg.p):[]},s)),all=SS.flatMap(s=>s.cut);if(!all.length)return;
+      const SS=ST.map(s=>Object.assign({cut:s.tp?cutP(s.tp):[]},s)),all=SS.flatMap(s=>s.cut);if(!all.length)return;
       const u0=Math.min(...all.map(q=>q.u0)),u1=Math.max(...all.map(q=>q.u1)),zb=Math.min(...SS.map(s=>s.z0))-SLB,zt=Math.max(ZR,...SS.flatMap(s=>s.cut.filter(q=>q.t==='para').map(q=>s.z0+q.ph))),
         L='AB'[j],W=u1-u0,H=zt-zb;
       PG.splice(si++,0,{sec:L+'-'+L+"' 단면도",p:{type:'sec',pen:[],marks:[],photos:[]},S:{j,c,L,SS,u0,u1,zb,zt,LV,SLB,AXu:(j?AX.ys:AX.xs).map(v=>v*U).filter(v=>v>u0-1&&v<u1+1)},
@@ -1209,7 +1209,7 @@ function dxfOut(){
     const Q=(bx,by)=>[sx+bx*k,by*k],K0=[30600,21900,35300,25600],kb=TOP.B,f=Math.min(3500/((kb[2]-kb[0])*U||1),2500/((kb[3]-kb[1])*U||1)),mx=(K0[0]+K0[2])/2,my=(K0[1]+K0[3])/2-150,
       PQ=(x,y)=>Q(mx+(x-(kb[0]+kb[2])/2)*U*f,my-(y-(kb[1]+kb[3])/2)*U*f);
     [[K0[0],K0[1],K0[2],K0[1]],[K0[2],K0[1],K0[2],K0[3]],[K0[0],K0[3],K0[0],K0[1]],[K0[0],K0[3],mx-650,K0[3]],[mx+650,K0[3],K0[2],K0[3]]].forEach(([a,b,c,d])=>line(...Q(a,b),...Q(c,d),LY));text(...Q(mx,K0[3]),222*k,'KEY MAP',LY,{ha:1,va:2});
-    TOP.p.hl.forEach(s=>pline(sPts(s).map(q=>PQ(q[0],q[1])),false,LY));TOP.p.cols.forEach(cl=>{const c=PQ(cl.x,cl.y),r=40*k;pline([[c[0]-r,c[1]-r],[c[0]+r,c[1]-r],[c[0]+r,c[1]+r],[c[0]-r,c[1]+r]],true,LY);});
+    TPd.hl.forEach(s=>pline(sPts(s).map(q=>PQ(q[0],q[1])),false,LY));TPd.cols.forEach(cl=>{const c=PQ(cl.x,cl.y),r=40*k;pline([[c[0]-r,c[1]-r],[c[0]+r,c[1]-r],[c[0]+r,c[1]+r],[c[0]-r,c[1]+r]],true,LY);});
     const e=380/(U*f),A1=S.j?PQ(S.c,kb[1]-e):PQ(kb[0]-e,S.c),A2=S.j?PQ(S.c,kb[3]+e):PQ(kb[2]+e,S.c),tk=S.j?[260*k,0]:[0,-260*k];
     pline([[A1[0]+tk[0],A1[1]+tk[1]],A1,A2,[A2[0]+tk[0],A2[1]+tk[1]]],false,LY);
     text(A1[0]-(S.j?0:200*k),A1[1]+(S.j?200*k:0),222*k,S.L,LY,{ha:1,va:2});text(A2[0]+(S.j?0:200*k),A2[1]-(S.j?200*k:0),222*k,S.L+"'",LY,{ha:1,va:2});};
@@ -1317,7 +1317,7 @@ function dxfOut(){
   const J=a=>a.map(String).join('\n');
   return{dxf:'999\nDS field sketch (DS 현장야장) structure drawing\n'.replace(/[^\x00-\x7f]+/g,'')+J(E)+'\n'+J(TBL)+'\n'+J(BLK)+'\n0\nSECTION\n2\nENTITIES\n'+J(ENT)+'\n0\nENDSEC\n'+J(OBJ)+'\n0\nEOF\n',n:PG.length,N,RC,k};}
 function dxfFile(){processInk();if(edAt)commitEd(false);const w=checkOut(1);if(w.length&&!confirm('확인할 것:\n · '+w.join('\n · ')+'\n\n그래도 만들까요?'))return null;
-  try{const o=dxfOut();return{name:`${(D.site||'현장').replace(/[\/:*?"<>|]/g,'_')}_${D.date}_현장야장.dxf`,dxf:o.dxf,n:o.n,N:o.N,o};}catch(e){toast('캐드 도면 실패: '+e.message);return null;}}
+  try{const o=dxfOut();return{name:`${(D.site||'현장').replace(/[\/:*?"<>|]/g,'_')}_${D.date}_현장야장.dxf`,dxf:o.dxf,n:o.n,N:o.N,o};}catch(e){toast('도면 만들기 실패: '+e.message);return null;}}
 $('bDxf').onclick=()=>{const o=dxfFile();if(!o)return;saveBlob(new Blob([o.dxf],{type:'application/dxf'}),o.name);toast(`캐드 도면 저장: ${o.name} (다운로드 폴더) · ${o.n}쪽 · 실척 mm · 1/${o.N}`);};
 /* JPEG 를 그대로 담는 PDF (라이브러리 없이) — 쪽마다 A4, 그림 모양 따라 가로·세로 · 여백 없이 꽉 */
 function pdfBlob(jpgs){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length;},obj=(n,t)=>{offs[n]=len;put(`${n} 0 obj\n${t}\nendobj\n`);};

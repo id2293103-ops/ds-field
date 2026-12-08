@@ -1061,16 +1061,7 @@ function hwDlg(){const seq=[];for(let r=0;r<3;r++)for(let k=0;k<10;k++)seq.push(
     m.querySelector('#hOk').onclick=()=>{clearTimeout(t);done();dlg.close();};});}
 
 /* ── 저장 / 열기 ── */
-function shot(p,legend){const B=bounds(p);if(!B)return null;const pad=30,w=B[2]-B[0]+2*pad,h=B[3]-B[1]+2*pad,s=Math.min(2,2400/Math.max(w,h)),x=B[0]-pad,y=B[1]-pad,LH=22;
-  const L=legend.length?legend.length*LH+12:0,c=document.createElement('canvas');c.width=Math.max(Math.ceil(w*s),L?380:0);c.height=Math.ceil(h*s)+L;
-  const x2=c.getContext('2d');x2.fillStyle='#fff';x2.fillRect(0,0,c.width,c.height);
-  x2.font='bold 15px sans-serif';x2.textBaseline='middle';legend.forEach(([col,t],i)=>{const yy=10+i*LH+LH/2;if(col){x2.fillStyle=col;x2.fillRect(10,yy-5,28,10);}x2.fillStyle='#1d2733';x2.fillText(t,col?46:10,yy);});
-  render(x2,p,s,-x*s,-y*s+L);return{img:c.toDataURL('image/jpeg',.8)};}
 const rotSpec=s=>{const m=String(s).match(/^\s*(\d+(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:\.\d+)?)\s*$/);return m?m[2]+'x'+m[1]:null;};
-/* PDF 쪽 그림 아래 범례: 쓴 색 · 부재명 일람 · 층·층고 */
-function pageLeg(p){const leg=D.pal.filter(k=>p.hl.some(s=>s.p===k.id)||p.cols.some(c=>c.p===k.id)).map(k=>[k.c,`${KIND[k.kind]}  ${k.spec||'(규격 없음)'}`]);if(p.type!=='plan')return leg;
-  if(showMk){const MK=markMap(),seen=new Set();p.cols.concat(p.hl).forEach(o=>{const t=MK.m.get(o);if(t&&!seen.has(t)){seen.add(t);leg.push([null,`${t}  ${MK.info[t]}`]);}});}
-  const hOf=n=>(D.floors.find(f=>f.n===n)||{}).h||'',fl=pageFl(p);leg.push([null,`${flLabel(p)}   `+fl.map(n=>hOf(n)?`${n} H${hOf(n)}`:'').filter(Boolean).join(' · ')+(D.slab?`  · Slab ${D.slab}`:'')]);return leg;}
 /* 예전 저장 파일 (DS-FIELD-1: 층마다 펼친 쪽 · 돌린 기둥 = ~r 색) → 앱 모양 */
 function fromFile(d){const pages=[],floors=[],IM=Object.assign({},d._imgs,d._bg);
   d.pages.forEach(p=>{if(p.type==='plan'&&p.name&&!floors.some(f=>f.n===p.name))floors.push({n:p.name,h:p.h||''});
@@ -1125,13 +1116,13 @@ function dxfOut(){
   const r3=v=>Math.round(v*1000)/1000,U=1000/GRID;
   let E=[];const g=(c,v)=>{E.push(c,v);};let HN=0x30;const H=()=>(HN++).toString(16).toUpperCase();
   const hT={};['VPORT','LTYPE','LAYER','STYLE','VIEW','UCS','APPID','DIMSTYLE','BLOCK_RECORD'].forEach(t=>hT[t]=H());
-  const hMS=H(),hPS=H(),hDict=H(),hGrp=H(),hPSN=H(),hPH=H(),hDot=H(),hFr=H(),hSty=H(),ST=esc('울릉도M'),DIMS=[],ML='[3비파괴] 도면 텍스트';let OWN=hMS;
+  const hMS=H(),hPS=H(),hDict=H(),hGrp=H(),hPSN=H(),hPH=H(),hDot=H(),hFr=H(),hSty=H(),ST=esc('울릉도M'),DIMS=[],ML='[3비파괴] 도면 텍스트';let OWN=hMS;const RC=[],rc=o=>{if(OWN!==hFr&&OWN!==hDot)RC.push(o);};   /* RC = 그린 것 기록 → PDF (도곽·점 블록 속은 빼고 끼운 자리로) */
   const ent=(tp,L,sub)=>{g(0,tp);g(5,H());g(330,OWN);g(100,'AcDbEntity');g(8,esc(L));g(100,sub);};
-  const line=(x1,y1,x2,y2,L)=>{ent('LINE',L,'AcDbLine');g(10,r3(x1));g(20,r3(y1));g(30,0);g(11,r3(x2));g(21,r3(y2));g(31,0);};
-  const pline=(pts,closed,L,w)=>{ent('LWPOLYLINE',L,'AcDbPolyline');g(90,pts.length);g(70,closed?1:0);g(43,w?r3(w):0);for(const q of pts){g(10,r3(q[0]));g(20,r3(q[1]));if(q[2])g(42,r3(q[2]));}};   /* q[2] = 다음 점까지 휨 (bulge) */
-  const circle=(x,y,r,L)=>{ent('CIRCLE',L,'AcDbCircle');g(10,r3(x));g(20,r3(y));g(30,0);g(40,r3(r));};
+  const line=(x1,y1,x2,y2,L)=>{rc({t:'L',L,p:[[x1,y1],[x2,y2]]});ent('LINE',L,'AcDbLine');g(10,r3(x1));g(20,r3(y1));g(30,0);g(11,r3(x2));g(21,r3(y2));g(31,0);};
+  const pline=(pts,closed,L,w)=>{rc({t:'P',L,p:pts,c:closed,w});ent('LWPOLYLINE',L,'AcDbPolyline');g(90,pts.length);g(70,closed?1:0);g(43,w?r3(w):0);for(const q of pts){g(10,r3(q[0]));g(20,r3(q[1]));if(q[2])g(42,r3(q[2]));}};   /* q[2] = 다음 점까지 휨 (bulge) */
+  const circle=(x,y,r,L)=>{rc({t:'C',L,x,y,r});ent('CIRCLE',L,'AcDbCircle');g(10,r3(x));g(20,r3(y));g(30,0);g(40,r3(r));};
   /* ha: 0 왼 1 가운데 2 오른 · va: 0 기준선 1 아래 2 가운데 3 위 */
-  const text=(x,y,h,t,L,o)=>{o=o||{};if(t==null||t==='')return;ent('TEXT',L,'AcDbText');g(10,r3(x));g(20,r3(y));g(30,0);g(40,r3(h));g(1,esc(t));if(o.rot)g(50,r3(o.rot));g(7,ST);
+  const text=(x,y,h,t,L,o)=>{o=o||{};if(t==null||t==='')return;rc({t:'T',L,x,y,h,s:String(t),o});ent('TEXT',L,'AcDbText');g(10,r3(x));g(20,r3(y));g(30,0);g(40,r3(h));g(1,esc(t));if(o.rot)g(50,r3(o.rot));g(7,ST);
     if(o.ha||o.va){g(72,o.ha||0);g(11,r3(x));g(21,r3(y));g(31,0);}g(100,'AcDbText');if(o.va)g(73,o.va);};
   const fmtD=v=>Math.round(v).toLocaleString('en-US');
   /* 실제 치수 (DIMENSION) — 사내 치수 스타일 150 과 같은 모양 · (ax,ay)(bx,by) = 재는 두 점 · dl = 치수선 자리 (가로 y / 세로 x) · tp = 글자 자리 (좁은 칸 엇갈림) */
@@ -1143,7 +1134,7 @@ function dxfOut(){
     g(1001,'ACAD');g(1000,'DSTYLE');g(1002,'{');
     [[40,1040,sc],[41,1040,0.8],[42,1040,1],[44,1040,1],[140,1040,1.8],[147,1040,0],[77,1070,1],[176,1070,7],[177,1070,7],[178,1070,7],[173,1070,1],[277,1070,6],[271,1070,0],[278,1070,44]].concat(tp?[[279,1070,2]]:[]).forEach(([c,t,v])=>{g(1070,c);g(t,v);});
     [[340,hSty],[343,hDot],[344,hDot]].forEach(([c,hh])=>{g(1070,c);g(1005,hh);});g(1002,'}');};
-  const dimBody=d=>{const S2=d.sc,asz=0.8*S2,th=1.8*S2,dot=(x,y)=>{ent('INSERT','0','AcDbBlockReference');g(2,'_Dot');g(10,r3(x));g(20,r3(y));g(30,0);g(41,r3(asz));g(42,r3(asz));g(43,r3(asz));};
+  const dimBody=d=>{const S2=d.sc,asz=0.8*S2,th=1.8*S2,dot=(x,y)=>{rc({t:'O',x,y,r:asz/2});ent('INSERT','0','AcDbBlockReference');g(2,'_Dot');g(10,r3(x));g(20,r3(y));g(30,0);g(41,r3(asz));g(42,r3(asz));g(43,r3(asz));};
     if(!d.vert){const s1=Math.sign(d.dl-d.ay)||1,s2=Math.sign(d.dl-d.by)||1;line(d.ax,d.ay+s1*S2,d.ax,d.dl+s1*S2,'0');line(d.bx,d.by+s2*S2,d.bx,d.dl+s2*S2,'0');line(d.ax,d.dl,d.bx,d.dl,'0');dot(d.ax,d.dl);dot(d.bx,d.dl);
       if(d.tp)text(d.tp[0],d.tp[1],th,fmtD(Math.abs(d.bx-d.ax)),'0',{ha:1,va:2});else text((d.ax+d.bx)/2,d.dl+0.25*S2,th,fmtD(Math.abs(d.bx-d.ax)),'0',{ha:1,va:1});}
     else{const s1=Math.sign(d.dl-d.ax)||1,s2=Math.sign(d.dl-d.bx)||1;line(d.ax+s1*S2,d.ay,d.dl+s1*S2,d.ay,'0');line(d.bx+s2*S2,d.by,d.dl+s2*S2,d.by,'0');line(d.dl,d.ay,d.dl,d.by,'0');dot(d.dl,d.ay);dot(d.dl,d.by);
@@ -1277,7 +1268,7 @@ function dxfOut(){
     p0.photos.forEach(q=>{const cx=X(q.x),cy=Y(q.y);circle(cx,cy,150*k,ML);text(cx+220*k,cy,250*k,'P'+q.no,ML,{va:2});});
     /* 도곽 한 장: 도곽 블록 · ⊕ 제목 (3.1.4 건축물 구조도 / 지상 N층 구조평면도) · 왼쪽 아래 표 · 표제란 (현장명·회사·날짜·축척·도면번호) */
     const S=(bx,by)=>[sx+bx*k,by*k],T2=(bx,by,h,t,L,o)=>{const q=S(bx,by);text(q[0],q[1],h*k,t,L,o);},SL='0-S-SHEET';
-    ent('INSERT',SL,'AcDbBlockReference');g(2,'DS_FRAME');g(10,r3(sx));g(20,0);g(30,0);g(41,k);g(42,k);g(43,k);
+    RC.push({t:'F',x:sx});ent('INSERT',SL,'AcDbBlockReference');g(2,'DS_FRAME');g(10,r3(sx));g(20,0);g(30,0);g(41,k);g(42,k);g(43,k);
     T2(373,26764,314,'※본 현장은 설계도서가 없는 현장으로 현장조사 결과를 바탕으로 도면을 작성하였으며, 현황과 상이할 '+(o.sec?'수 있음':'경우 반드시 재검토가 요구됨'),'0');
     /* 도면명 = 회사식: 보가 있는 쪽은 위층 바닥 (1층 쪽 → 지상 2층 바닥 구조평면도 · 맨 위 → 지붕층 구조평면도) · 하부 골조 = 그 층 바닥 · 보 없는 쪽 = 그 층 (벽만 = 벽체 평면도) */
     const fl=pageFl(p0),c0=S(28328,1807),R0=436*k,bm=plan&&!p0.low&&p0.hl.some(q=>pal(q.p).kind==='beam'),up=[...new Set(fl.map(n=>(D.floors[D.floors.findIndex(f=>f.n===n)+1]||{n:'R'}).n))],
@@ -1324,25 +1315,41 @@ function dxfOut(){
   g(0,'SECTION');g(2,'HEADER');g(9,'$ACADVER');g(1,'AC1015');g(9,'$DWGCODEPAGE');g(3,'ANSI_949');g(9,'$HANDSEED');g(5,(HN+16).toString(16).toUpperCase());
   g(9,'$INSUNITS');g(70,4);g(9,'$MEASUREMENT');g(70,1);g(9,'$LTSCALE');g(40,N);g(9,'$EXTNAMES');g(290,1);g(0,'ENDSEC');
   const J=a=>a.map(String).join('\n');
-  return{dxf:'999\nDS field sketch (DS 현장야장) structure drawing\n'.replace(/[^\x00-\x7f]+/g,'')+J(E)+'\n'+J(TBL)+'\n'+J(BLK)+'\n0\nSECTION\n2\nENTITIES\n'+J(ENT)+'\n0\nENDSEC\n'+J(OBJ)+'\n0\nEOF\n',n:PG.length,N};}
-function dxfFile(){processInk();if(edAt)commitEd(false);const w=checkOut(1);if(w.length&&!confirm('확인할 것:\n · '+w.join('\n · ')+'\n\n그래도 캐드 도면을 만들까요?'))return null;
-  try{const o=dxfOut();return{name:`${(D.site||'현장').replace(/[\/:*?"<>|]/g,'_')}_${D.date}_현장야장.dxf`,dxf:o.dxf,n:o.n,N:o.N};}catch(e){toast('캐드 도면 실패: '+e.message);return null;}}
+  return{dxf:'999\nDS field sketch (DS 현장야장) structure drawing\n'.replace(/[^\x00-\x7f]+/g,'')+J(E)+'\n'+J(TBL)+'\n'+J(BLK)+'\n0\nSECTION\n2\nENTITIES\n'+J(ENT)+'\n0\nENDSEC\n'+J(OBJ)+'\n0\nEOF\n',n:PG.length,N,RC,k};}
+function dxfFile(){processInk();if(edAt)commitEd(false);const w=checkOut(1);if(w.length&&!confirm('확인할 것:\n · '+w.join('\n · ')+'\n\n그래도 만들까요?'))return null;
+  try{const o=dxfOut();return{name:`${(D.site||'현장').replace(/[\/:*?"<>|]/g,'_')}_${D.date}_현장야장.dxf`,dxf:o.dxf,n:o.n,N:o.N,o};}catch(e){toast('캐드 도면 실패: '+e.message);return null;}}
 $('bDxf').onclick=()=>{const o=dxfFile();if(!o)return;saveBlob(new Blob([o.dxf],{type:'application/dxf'}),o.name);toast(`캐드 도면 저장: ${o.name} (다운로드 폴더) · ${o.n}쪽 · 실척 mm · 1/${o.N}`);};
-/* JPEG 를 그대로 담는 PDF (라이브러리 없이) — 쪽마다 A4, 그림 모양 따라 가로·세로 */
+/* JPEG 를 그대로 담는 PDF (라이브러리 없이) — 쪽마다 A4, 그림 모양 따라 가로·세로 · 여백 없이 꽉 */
 function pdfBlob(jpgs){const enc=new TextEncoder(),parts=[],offs=[];let len=0;const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length;},obj=(n,t)=>{offs[n]=len;put(`${n} 0 obj\n${t}\nendobj\n`);};
   put('%PDF-1.4\n');const n=jpgs.length;obj(1,'<< /Type /Catalog /Pages 2 0 R >>');obj(2,`<< /Type /Pages /Kids [${jpgs.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] /Count ${n} >>`);
-  jpgs.forEach((j,i)=>{const k=3+i*3,W=j.w>j.h?842:595,H=j.w>j.h?595:842,sc=Math.min((W-40)/j.w,(H-40)/j.h),w=j.w*sc,h=j.h*sc,cs=`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${((W-w)/2).toFixed(2)} ${((H-h)/2).toFixed(2)} cm /I Do Q`;
+  jpgs.forEach((j,i)=>{const k=3+i*3,W=j.w>j.h?842:595,H=j.w>j.h?595:842,sc=Math.min(W/j.w,H/j.h),w=j.w*sc,h=j.h*sc,cs=`q ${w.toFixed(2)} 0 0 ${h.toFixed(2)} ${((W-w)/2).toFixed(2)} ${((H-h)/2).toFixed(2)} cm /I Do Q`;
     obj(k,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /I ${k+1} 0 R >> >> /Contents ${k+2} 0 R >>`);
     offs[k+1]=len;put(`${k+1} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${j.w} /Height ${j.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.b.length} >>\nstream\n`);put(j.b);put('\nendstream\nendobj\n');
     obj(k+2,`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`);});
   const xr=len,N=3+n*3;put(`xref\n0 ${N}\n0000000000 65535 f \n`+offs.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${N} /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`);
   return new Blob(parts,{type:'application/pdf'});}
-async function pdfOut(){processInk();if(edAt)commitEd(false);const S=D.pages.map(p=>shot(p,pageLeg(p))).filter(Boolean);if(!S.length)return toast('그린 것이 없습니다');toast('PDF 만드는 중…');
-  const J=[];for(let i=0;i<S.length;i++){const im=new Image();await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src=S[i].img;});
-    const T=56,c=document.createElement('canvas');c.width=im.width;c.height=im.height+T;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
-    x.fillStyle='#1d2733';x.font='bold 22px sans-serif';x.textBaseline='middle';x.fillText(`${D.site||'현장'}   ${D.date}`,12,T/2);x.textAlign='right';x.font='16px sans-serif';x.fillText(`${i+1} / ${S.length}  · DS 현장야장`,c.width-12,T/2);
-    x.fillRect(0,T-2,c.width,2);x.drawImage(im,0,T);J.push({w:c.width,h:c.height,b:urlBytes(c.toDataURL('image/jpeg',.9))});}
-  const name=`${(D.site||'현장').replace(/[\/:*?"<>|]/g,'_')}_${D.date}_현장야장.pdf`;saveBlob(pdfBlob(J),name);toast(`PDF 저장: ${name} (다운로드 폴더) · 쪽 ${J.length}장`);}
+/* PDF = 캐드 도면과 같은 시트 (회사 도곽 · 종이 바깥선을 A4 가로에 꽉 = 회사 PDF 와 같게) — dxfOut 이 그린 선·글자 기록(RC)을 그대로 캔버스에 · 흑백
+   ponytail: 그림(JPEG) PDF — 글자 검색은 안 됨 · 배경 사진·사진 그림은 안 들어감 (캐드 도면과 같음) */
+function sheetCv(o,i){const k=o.k,sx=i*46000*k,X0=-1786,Y1=29326,BW=42886,BH=30466,P=3800/BW,c=document.createElement('canvas');c.width=3800;c.height=Math.round(BH*P);
+  const x=c.getContext('2d'),M=q=>[((q[0]-sx)/k-X0)*P,(Y1-q[1]/k)*P],F=(a,b)=>[(a-X0)*P,(Y1-b)*P],FS="'HY울릉도M','HYwulM','Malgun Gothic','Noto Sans KR','Noto Sans CJK KR',sans-serif",
+    LW={'0-S-COL':25,'0-S-WALL':25,'0-S-BRICK':25,'0-S-PARAPET':25,'0-S-단면도':25},DS={'0-S-GIR':[317.5,158.75],'0-S-CEN':[1270,254,254,254]};   /* 1/100 mm 도곽 단위 (선 굵기 0.13·0.25 mm · 점선 = 캐드 선종류) */
+  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle=x.strokeStyle='#000';x.lineCap=x.lineJoin='round';
+  const sty=(L,w)=>{x.lineWidth=Math.max(1,(w||LW[L]||13)*P);x.setLineDash((DS[L]||[]).map(v=>v*P));},
+    txt=(q,hp,s,t)=>{t=t||{};x.save();x.translate(q[0],q[1]);if(t.rot)x.rotate(-t.rot*Math.PI/180);x.font=`${hp*1.4}px ${FS}`;x.textAlign=['left','center','right'][t.ha||0];x.textBaseline=['alphabetic','bottom','middle','top'][t.va||0];x.fillText(s,0,0);x.restore();},
+    arc=(a,b,bg)=>{const th=4*Math.atan(bg),dx=b[0]-a[0],dy=b[1]-a[1],cl=Math.hypot(dx,dy)||1,d=cl/2/Math.tan(th/2),cx=(a[0]+b[0])/2-dy/cl*d,cy=(a[1]+b[1])/2+dx/cl*d,R=Math.hypot(a[0]-cx,a[1]-cy),a0=Math.atan2(a[1]-cy,a[0]-cx),n=Math.max(4,Math.ceil(Math.abs(th)*10)),o2=[];
+      for(let j=1;j<=n;j++)o2.push([cx+R*Math.cos(a0+th*j/n),cy+R*Math.sin(a0+th*j/n)]);return o2;},   /* 휨(bulge) → 호 위 점들 */
+    path=(pts,cl)=>{x.beginPath();x.moveTo(...M(pts[0]));for(let j=0;j<pts.length;j++){const a=pts[j],b=pts[j+1]||(cl?pts[0]:null);if(!b)break;(a[2]?arc(a,b,a[2]):[b]).forEach(q=>x.lineTo(...M(q)));}if(cl)x.closePath();x.stroke();},
+    lo=sx+X0*k,hi=sx+(X0+BW)*k;
+  o.RC.forEach(r=>{const rx=r.p?r.p[0][0]:r.x;if(rx<lo||rx>hi)return;
+    if(r.t==='F'){FRAME.L.forEach(q=>{sty();x.beginPath();x.moveTo(...F(q[0],q[1]));x.lineTo(...F(q[2],q[3]));x.stroke();});FRAME.F.forEach(q=>{sty('',q[4]<20?0:q[4]);x.beginPath();x.moveTo(...F(q[0],q[1]));x.lineTo(...F(q[2],q[3]));x.stroke();});FRAME.T.forEach(q=>txt(F(q[0],q[1]),q[2]*P,q[3]));}
+    else if(r.t==='L'||r.t==='P'){sty(r.L,r.w&&r.w/k);path(r.p,r.c);}
+    else if(r.t==='C'){sty(r.L);x.beginPath();x.arc(...M([r.x,r.y]),r.r/k*P,0,7);x.stroke();}
+    else if(r.t==='O'){x.beginPath();x.arc(...M([r.x,r.y]),Math.max(1.5,r.r/k*P),0,7);x.fill();}
+    else if(r.t==='T'){x.setLineDash([]);txt(M([r.x,r.y]),r.h/k*P,r.s,r.o);}});
+  return c;}
+async function pdfOut(){const f=dxfFile();if(!f)return;toast('PDF 만드는 중…');const J=[];
+  for(let i=0;i<f.n;i++){const c=sheetCv(f.o,i);J.push({w:c.width,h:c.height,b:urlBytes(c.toDataURL('image/jpeg',.9))});await new Promise(r=>setTimeout(r,0));}
+  const name=f.name.replace(/\.dxf$/,'.pdf');saveBlob(pdfBlob(J),name);toast(`PDF 저장: ${name} (다운로드 폴더) · ${J.length}장 · 회사 도곽 · 1/${f.N}`);}
 $('bPdf').onclick=()=>pdfOut().catch(e=>toast('PDF 실패: '+e.message));
 $('bSave').onclick=()=>{const o=outFile('저장할까요');if(!o)return;download(o);toast(`야장 파일 저장: ${o.name} (다운로드 폴더) — ☰ → 📂 저장한 파일 열기로 다시 엽니다`);};
 /* 📤 보내기: 캐드 도면(DXF)을 안드로이드 공유 창으로 (카톡 나에게 · Quick Share 로 PC · 드라이브 · 메일) — dxf 를 못 보내는 기기는 .txt 로 */

@@ -1,7 +1,7 @@
 {
   "name": "DS 현장야장",
   "short_name": "현장야장",
-  "description": "DS-PLAN 연동 현장 스케치 야장",
+  "description": "현장 스케치 야장 · 회사 양식 구조도(CAD)",
   "start_url": "./DS현장야장.html",
   "scope": "./",
   "display": "standalone",

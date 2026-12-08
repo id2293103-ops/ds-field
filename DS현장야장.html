@@ -847,12 +847,12 @@ function addFloor(up){processInk();sortFloors();const lv=D.floors.map(f=>lvl(f.n
   D.pages.splice(at,0,newPage('plan','',[n]));P=at;sel=null;save();ui();fit();toast(n+' 추가 — '+(ghostPg()?'흐린 회색 = 아래층 · 아래층과 비슷하면 🗂 쪽 관리 → 그 층 [복사]':'비슷한 층이면 🗂 쪽 관리 → 복사')+' / 층고는 ☰ → 층고표');}
 const appVer=document.lastModified.replace(/^(\d+\/\d+)\/\d+ (\d+:\d+):\d+$/,'$1 $2');   /* 앱 판 = 서버에 올라간 시각 */
 function menuDlg(){openDlg(`<h3>☰ 메뉴 <span style="font-size:12px;font-weight:400;color:#6b7a8a">앱 판 ${appVer}</span></h3><label>날짜</label><input id="mDate" type="date" value="${esc(D.date)}">
-    <div class="row" style="justify-content:flex-start"><button id="mFl">층고표·슬래브</button><button id="mBg">🖼 배경 도면</button><button id="mHw">✍ 글씨 학습</button><button id="mFg">${fingerDraw?'☝ 손가락=그리기 (지금)':'✋ 손가락=화면 이동 (지금)'}</button></div>
+    <div class="row" style="justify-content:flex-start"><button id="mFl">층고표·슬래브</button><button id="mBg">🖼 배경 도면</button><button id="mHw">✍ 글씨 학습</button><button id="mCo">🏢 도곽 회사</button><button id="mFg">${fingerDraw?'☝ 손가락=그리기 (지금)':'✋ 손가락=화면 이동 (지금)'}</button></div>
     <div class="row" style="justify-content:flex-start"><button id="mMk">${showMk?'부재명 표시 켬':'부재명 표시 끔'}</button><button id="mGh">${showGhost?'👻 아래층 흐리게 보기 켬':'👻 아래층 흐리게 보기 끔'}</button><button id="mLs">${lenSplit?'같은 규격도 길이 다르면 다른 이름 (켬)':'길이 달라도 같은 이름 (규격만)'}</button></div>
     <div class="row" style="justify-content:flex-start"><button id="mHide">${showMarks?'👁 조사 표시 숨기기':'👁 조사 표시 보이기'}</button><button id="mZip">🗂 조사 사진 ZIP</button><button id="mDr">🗂 임시저장 목록</button><button id="mOpen">📂 저장한 파일 열기</button><button id="mNew">새 현장</button></div>
     <small>단위: 치수·층고는 m — 2600 처럼 mm 로 써도 2.6 m 로 바뀝니다 (100 넘으면 mm 로 봄) · 슬래브는 mm · 모눈 1칸 = 1 m · S펜 옆 버튼 누르고 문지르기 = 지우개</small>
     <div class="row"><button id="mOk" class="on">닫기</button></div>`,m=>{const q=s=>m.querySelector(s);
-    q('#mDate').onchange=e=>{D.date=e.target.value;save();};q('#mFl').onclick=()=>floorDlg();q('#mBg').onclick=()=>bgDlg();q('#mHw').onclick=()=>hwDlg();
+    q('#mDate').onchange=e=>{D.date=e.target.value;save();};q('#mFl').onclick=()=>floorDlg();q('#mBg').onclick=()=>bgDlg();q('#mHw').onclick=()=>hwDlg();q('#mCo').onclick=()=>coDlg();
     q('#mFg').onclick=()=>{fingerDraw=!fingerDraw;dlg.close();ui();toast(fingerDraw?'손가락으로도 그립니다 (두 손가락 = 이동·확대)':'손가락은 화면 이동·확대');};
     q('#mMk').onclick=()=>{showMk=!showMk;dlg.close();ui();};q('#mGh').onclick=()=>{showGhost=!showGhost;dlg.close();ui();};q('#mHide').onclick=()=>{showMarks=!showMarks;dlg.close();ui();};q('#mZip').onclick=()=>{dlg.close();zipPhotos();};
     q('#mLs').onclick=()=>{lenSplit=!lenSplit;MKV++;try{localStorage.setItem('ds_field_lensplit',lenSplit?'1':'0');}catch(e){}dlg.close();ui();toast(lenSplit?'같은 규격이라도 길이(경간)가 다르면 G1·G2 로 나눔':'규격만 같으면 같은 이름');};
@@ -1089,7 +1089,17 @@ function outFile(verb){processInk();if(edAt)commitEd(false);const w=checkOut();i
   return{name:`${(D.site||'현장').replace(/[\/:*?"<>|]/g,'_')}_${D.date}_현장야장.json`,json:JSON.stringify(Object.assign({fmt:'DS-FIELD-2',app:'DS현장야장'},D,{id:undefined}))};}   /* 앱 내용 그대로 (사진·배경 포함) */
 function saveBlob(b,name){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);}
 const download=o=>saveBlob(new Blob([o.json],{type:'application/json'}),o.name);
-/* ══ 📐 CAD 도면 (DXF · AutoCAD 2000) — 사내 0-S 레이어 · 치수 스타일 150 · 글꼴 울릉도M · 실척 mm (모눈 1칸 = 1 m) · 쪽마다 옆으로 나란히 ══ */
+/* ══ 📐 CAD 도면 (DXF · AutoCAD 2000) — 회사 양식 3.1.4 건축물 구조도: 쪽마다 A3 도곽 한 장 (옆으로 나란히) · 0-S 레이어 · 치수 스타일 150 · 글꼴 울릉도M · 실척 mm ══ */
+/* 회사 양식 도곽 (3.1.4 건축물 구조도 · A3, 1/100 일 때 mm · 왼쪽 아래 테두리 = 0,0) — 회사 PDF 도면에서 선·고정 글자만 뽑음 (현장명·회사·서명은 아래에서 채움) */
+const FRAME={L:[[40018,23140,35945,23140],[41100,29326,41100,-1140],[36848,12910,36848,10508],[37991,12910,37991,10508],[37420,12910,37420,10508],[40018,10914,35945,10914],[40018,12142,35945,12142],[40018,11731,35945,11731],[40018,11325,35945,11325],[40018,12554,35945,12554],[40018,16179,35945,16179],[40018,17002,35945,17002],[40018,16590,35945,16590],[40018,17408,35945,17408],[37966,15773,37684,15773],[36504,15773,36283,15773],[40018,17819,35945,17819],[40018,18231,35945,18231],[40018,19048,35945,19048],[40018,18636,35945,18636],[40018,19453,35945,19453],[40018,20682,35945,20682],[40018,20277,35945,20277],[40018,19865,35945,19865],[40018,22323,35945,22323],[40018,22728,35945,22728],[40018,21911,35945,21911],[40018,21094,35945,21094],[40018,21499,35945,21499],[40018,9335,35945,9335]],F:[[41,27591,5835,27591,43],[5813,28503,5813,27569,43],[41,28482,5835,28482,43],[62,28503,62,27569,43],[35945,4893,40018,4893,12],[35945,5612,40018,5612,12],[10,27,40049,27,61],[41,27618,41,-4,61],[10,27588,40049,27588,61],[40018,27618,40018,-4,61],[35945,27588,35945,27,61],[35945,838,40018,838,12],[35945,2586,40018,2586,6],[35945,1695,40018,1695,43],[35945,4177,40018,4177,6],[35945,6306,40018,6306,12],[35945,3440,40018,3440,6],[35945,10505,40018,10505,43],[35945,7000,40018,7000,37],[35945,12910,40018,12910,25],[35945,23570,40018,23570,49],[35945,23659,40018,23659,6],[35945,26470,40018,26470,49],[35945,26380,40018,26380,6]],T:[[373,27907,314,"3.1 해체대상 건축물 조사"],[36301,23201,117,"특기사항."],[34397,-293,184,"* 승인날인이 없는 도서는 시공용으로 사용 불가 *"],[36301,2398,117,"축    척"],[36301,3197,117,"도 면 명"],[36301,1452,117,"도면번호"],[36301,629,117,"일련번호"],[36301,5378,117,"검    토"],[36301,4665,117,"심    사"],[36301,6091,117,"설    계"],[36301,3947,117,"승    인"],[36934,12671,117,"DATE"],[36234,12671,117,"REV."],[36301,6773,117,"설계날짜"],[37475,12671,117,"APPR."],[38495,12671,117,"DESCRIPTION"],[36424,15712,169,"Key-plan"],[36301,26150,117,"PROJECT  TITLE"],[37321,1888,184,"A3 ="],[37555,1170,184,"S -"],[37321,2214,184,"A1 ="],[36228,22808,128,"1. 변경사항 발생 시 감독관 및 감리자와"],[36467,22396,128,"협의한 후 시공한다."],[373,26764,314,"※본 현장은 설계도서가 없는 현장으로 현장조사 결과를 바탕으로 도면을 작성하였으며, 현황과 상이할 경우 반드시 재검토가 요구됨"]]};
+const coGet=()=>{try{return JSON.parse(localStorage.getItem('ds_field_co'))||{};}catch(e){return{};}};   /* 표제란 회사 정보 = 기기마다 (공개 앱에 안 박음) */
+function coDlg(){const c=coGet();openDlg(`<h3>🏢 도곽 — 회사 정보</h3><small>📐 CAD 도면 오른쪽 표제란에 들어갑니다 · 이 기기에만 저장 · 비우면 빈칸</small>
+  <label>회사명</label><input id="cN" value="${esc(c.n||'')}" placeholder="주식회사 ○○구조안전"><label>영문</label><input id="cE" value="${esc(c.e||'')}" placeholder="DESIGN OF STRUCTURE SAFETY">
+  <label>주소 · 전화 (한 줄씩)</label><textarea id="cA" rows="4" style="width:100%;font-size:15px">${esc(c.a||'')}</textarea><label>검토 (서명 줄)</label><input id="cR" value="${esc(c.r||'')}" placeholder="대표이사/기술사 ○○○ (인)">
+  <div class="row"><button id="cOk" class="on">저장</button><button id="cX">닫기</button></div>`,m=>{const q=s=>m.querySelector(s);q('#cX').onclick=()=>dlg.close();
+  q('#cOk').onclick=()=>{try{localStorage.setItem('ds_field_co',JSON.stringify({n:q('#cN').value.trim(),e:q('#cE').value.trim(),a:q('#cA').value.trim(),r:q('#cR').value.trim()}));}catch(e){}dlg.close();toast('도곽 회사 정보 저장 — 📐 CAD 도면 표제란에 들어갑니다');};});}
+const korFl=L=>{const n=L.map(x=>(String(x).match(/^(\d+)F?$/i)||[])[1]);if(L.length>1&&n.every(Boolean))return`지상 ${Math.min(...n)}~${Math.max(...n)}층`;
+  return L.map(x=>{const s=String(x),b=s.match(/^B(\d+)F?$/i),a=s.match(/^(\d+)F?$/i);return b?`지하 ${b[1]}층`:a?`지상 ${a[1]}층`:/^(R|RF|ROOF|지붕)/i.test(s)?'지붕층':/^PH/i.test(s)?'옥탑층':s;}).join(', ');};   /* 1F → 지상 1층 · B1F → 지하 1층 */
 const wallT=k=>{const b=String(k.spec).match(/^\s*(\d(?:\.\d)?)\s*B\s*$/i);return b?Math.round(b[1]*200-10):parseFloat((String(k.spec).match(/\d+(\.\d+)?/)||[])[0])||200;};   /* 벽 두께 mm (조적 1.0B = 190 · 0.5B = 90) */
 /* 내보낼 때만 하는 정리 (그림은 그대로 둠): 똑같이 겹쳐 그은 부재는 하나로 · 0.25 m 안쪽으로 어긋난 가로·세로 줄은 한 줄로 (살짝 기운 것은 곧게) · 0.25 m 안쪽으로 떨어진 끝은 가까운 끝·선에 붙임
    ponytail: 0.25 m 고정 (바깥 치수 눈금 묶음과 같은 폭) — 일부러 0.25 m 안쪽으로 어긋나게 그린 벽이 있으면 합쳐짐. 그런 건물이 나오면 값을 줄이거나 끄는 스위치를 둘 것 */
@@ -1113,7 +1123,7 @@ function dxfOut(){
   const r3=v=>Math.round(v*1000)/1000,U=1000/GRID;
   let E=[];const g=(c,v)=>{E.push(c,v);};let HN=0x30;const H=()=>(HN++).toString(16).toUpperCase();
   const hT={};['VPORT','LTYPE','LAYER','STYLE','VIEW','UCS','APPID','DIMSTYLE','BLOCK_RECORD'].forEach(t=>hT[t]=H());
-  const hMS=H(),hPS=H(),hDict=H(),hGrp=H(),hPSN=H(),hPH=H(),hDot=H(),hSty=H(),ST=esc('울릉도M'),DIMS=[],ML='[3비파괴] 도면 텍스트';let OWN=hMS;
+  const hMS=H(),hPS=H(),hDict=H(),hGrp=H(),hPSN=H(),hPH=H(),hDot=H(),hFr=H(),hSty=H(),ST=esc('울릉도M'),DIMS=[],ML='[3비파괴] 도면 텍스트';let OWN=hMS;
   const ent=(tp,L,sub)=>{g(0,tp);g(5,H());g(330,OWN);g(100,'AcDbEntity');g(8,esc(L));g(100,sub);};
   const line=(x1,y1,x2,y2,L)=>{ent('LINE',L,'AcDbLine');g(10,r3(x1));g(20,r3(y1));g(30,0);g(11,r3(x2));g(21,r3(y2));g(31,0);};
   const pline=(pts,closed,L,w)=>{ent('LWPOLYLINE',L,'AcDbPolyline');g(90,pts.length);g(70,closed?1:0);g(43,w?r3(w):0);for(const q of pts){g(10,r3(q[0]));g(20,r3(q[1]));if(q[2])g(42,r3(q[2]));}};   /* q[2] = 다음 점까지 휨 (bulge) */
@@ -1157,9 +1167,24 @@ function dxfOut(){
   const PG=D.pages.map(p=>{const xs=[],ys=[];p.cols.forEach(c=>{xs.push(c.x);ys.push(c.y);});p.hl.forEach(q=>sPts(q).forEach(z=>{xs.push(z[0]);ys.push(z[1]);}));p.areas.forEach(a=>a.pts.forEach(z=>{xs.push(z[0]);ys.push(z[1]);}));
     return{p,A:bounds(p),B:xs.length?[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]:null};}).filter(o=>o.A);
   if(!PG.length)throw new Error('그린 것이 없습니다');
-  const span=Math.max(0,...PG.filter(o=>o.B).map(o=>Math.max(o.B[2]-o.B[0],o.B[3]-o.B[1])))*U,N=span>45000?200:100,k=N/100,sc=200*k,MK=markMap();
-  const PL=PG.filter(o=>o.p.type==='plan'),GA=PL.length?[0,1,2,3].map(i=>(i<2?Math.min:Math.max)(...PL.map(o=>o.A[i]))):null;let cur=0;
-  PG.forEach((o,pi)=>{const p0=o.p,plan=p0.type==='plan',A=plan?GA:o.A,X=x=>(x-A[0])*U+cur,Y=y=>(A[3]-y)*U;
+  const MK=markMap(),PL=PG.filter(o=>o.p.type==='plan'),GA=PL.length?[0,1,2,3].map(i=>(i<2?Math.min:Math.max)(...PL.map(o=>o.A[i]))):null;
+  /* 왼쪽 아래 표: 부재 리스트 (ITEM · MARK · SIZE) 위에 층고표 · 미표기 벽체 = 가장 많이 쓴 벽 (그 벽엔 이름 안 씀) */
+  const fRows=D.floors.filter(f=>parseFloat(f.h)>0).map(f=>[f.n,Math.round(parseFloat(f.h)*1000).toLocaleString('en-US')]),mRows=[];
+  [['COLUMN',/^S?C$/],['GIRDER',/^C?G$/],['BEAM',/^C?B$/],['WALL',/^W$/],['BRICK',/^MW$/],['PARAPET',/^PA$/]].forEach(([it,re])=>{const ns=Object.keys(MK.info).filter(n=>re.test(n.replace(/\d+$/,''))).sort((a,b)=>a.localeCompare(b,'en',{numeric:true}));if(!ns.length)return;
+    if(mRows.length)mRows.push(['','','']);ns.forEach((n,i)=>{const d=MK.info[n].replace(/ L=.*$/,'');mRows.push([i?'':it,n,d==='(규격 없음)'?'-':it==='WALL'?'THK '+(parseFloat((d.match(/\d+(\.\d+)?/)||[])[0])||200):d.replace(/(\d)X(?=\d)/g,'$1x')]);});});
+  const wLen={};PL.forEach(o=>o.p.hl.forEach(s=>{const n=MK.m.get(s);if(n&&/^W\d/.test(n))wLen[n]=(wLen[n]||0)+sLen(s);}));const defW=Object.keys(wLen).sort((a,b)=>wLen[b]-wLen[a])[0];
+  const TT=(mRows.length||fRows.length)?1398+(mRows.length?568+mRows.length*410:0)+(mRows.length&&fRows.length?415:0)+(fRows.length?568+fRows.length*410:0):0;
+  /* 도곽 그림 칸 (1/100 mm): x 300~35700 · y 2900(⊕ 제목 띠 위)~26300 — 표가 있으면 표 오른쪽이나 위로 */
+  const ext=(o,k)=>{const pl=o.p.type==='plan',A=pl?GA:o.A,B=o.B,M=3300*k,w=(A[2]-A[0])*U,h=(A[3]-A[1])*U;
+    return B?[Math.min(0,(B[0]-A[0])*U-M),Math.min(0,(A[3]-B[3])*U-(pl?700*k:0)),Math.max(w,(B[2]-A[0])*U+(pl?700*k:0)),Math.max(h,(A[3]-B[1])*U+M)]:[0,0,w,h];};
+  const place=(E,k,tb)=>{const w=E[2]-E[0],h=E[3]-E[1];for(const r of[[300,2900,35700,26300]].concat(tb?[[6645,2900,35700,26300],[300,tb+400,35700,26300]]:[])){if(w>(r[2]-r[0])*k||h>(r[3]-r[1])*k)continue;
+      const ox=(r[0]+r[2])/2*k-(E[0]+E[2])/2,oy=(r[1]+r[3])/2*k-(E[1]+E[3])/2;if(tb&&r[0]===300&&r[1]===2900&&E[0]+ox<6645*k&&E[1]+oy<(tb+400)*k)continue;return[ox,oy];}return null;};
+  let N,k,PLC;for(N of[100,150,200,250,300,400,500,600,800,1000,1500,2000]){k=N/100;const EP=PL.length?PL.map(o=>ext(o,k)).reduce((a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[2],b[2]),Math.max(a[3],b[3])]):null;
+    PLC=PG.map(o=>o.p.type==='plan'?place(EP,k,TT):place(ext(o,k),k,0));if(PLC.every(Boolean))break;}
+  PLC=PLC.map(v=>v||[300*k,2900*k]);const sc=200*k;   /* 1/2000 에도 안 들어가면 그냥 넘침 */
+  const ptl=(()=>{const W=t=>[...t].reduce((a,c)=>a+(c.charCodeAt(0)>0x3000?1:.55),0),o=[];String(D.site||'').trim().split(/\s+/).filter(Boolean).forEach(t=>{if(o.length&&W(o[o.length-1]+' '+t)<=11)o[o.length-1]+=' '+t;else o.push(t);});
+    if(o.length&&!/공사$/.test(D.site.trim()))o.push('해체공사');return o.slice(0,4);})(),co=coGet();   /* PROJECT TITLE = 현장명 줄 나눔 + 해체공사 */
+  PG.forEach((o,pi)=>{const p0=o.p,plan=p0.type==='plan',A=plan?GA:o.A,sx=pi*46000*k,X=x=>(x-A[0])*U+PLC[pi][0]+sx,Y=y=>(A[3]-y)*U+PLC[pi][1];
     if(o.B){const p=tidied(p0,MK.m),B=o.B,SEG={},add=(L,sg)=>(SEG[L]=SEG[L]||[]).push(sg);
       const cols=p.cols.map(c=>{const G=colGeom(c);return{x:X(c.x),y:Y(c.y),w:G.w,h:G.circ?G.w:G.h,circ:G.circ,mk:c.mk};}),box=c=>[[c.x-c.w/2,c.y-c.h/2],[c.x+c.w/2,c.y-c.h/2],[c.x+c.w/2,c.y+c.h/2],[c.x-c.w/2,c.y+c.h/2]];
       const mem=p.hl.map(q=>{const kd=pal(q.p),L=arcN(q)[2],T=z=>[X(z[0]),Y(z[1])];return{kind:kd.kind,t:kd.kind==='para'?paTH(kd)[0]:isWK(kd.kind)?wallT(kd):kd.kind==='beam'?secBD(kd)[0]:0,a:T(q.pts[0]),b:T(q.pts[1]),bg:q.h?-2*q.h/L:0,pl:sPts(q).map(T),mid:T(arcMid(q)),c:q.h?T(arcG(q).c):null,mk:q.mk};});
@@ -1183,30 +1208,40 @@ function dxfOut(){
         else{const m=T(arAt(a,.5,.5)),sz=arL(a).map(v=>Math.round(v*100)*10).join('x');text(m[0],m[1]+190*k,300*k,'캐노피'+(a.s?' '+a.s:''),'0-S-SLAB NAME',{ha:1,va:2});text(m[0],m[1]-190*k,220*k,sz,'0-S-SLAB NAME',{ha:1,va:2});}});
       Object.entries(SEG).forEach(([L,S])=>merge(S).forEach(sg=>line(sg[0],sg[1],sg[2],sg[3],L)));
       mem.filter(m=>m.kind==='truss').forEach(m=>pline([[m.a[0],m.a[1],m.bg],[m.b[0],m.b[1]]],false,'0-S-TRUSS',plan?60*k:0));   /* 트러스 = 단선 */
-      cols.forEach(c=>{if(c.circ)circle(c.x,c.y,c.w/2,'0-S-COL');else pline(box(c),true,'0-S-COL');if(showMk&&c.mk)text(c.x-c.w/2,c.y+c.h/2+80*k,300*k,c.mk,'0-S-COL NAME');});
+      cols.forEach(c=>{if(c.circ)circle(c.x,c.y,c.w/2,'0-S-COL');else pline(box(c),true,'0-S-COL');if(showMk&&c.mk){const px=c.x+c.w/2+400*k,py=c.y+c.h/2+450*k;pline([[-399.4,88.8],[-246.9,-380.8],[246.9,-380.8],[399.4,88.8],[0,379]].map(([a,b])=>[px+a*k,py+b*k]),true,'0-S-COL NAME');text(px+26*k,py-66*k,300*k,c.mk,'0-S-COL NAME',{ha:1,va:2});}});   /* 기둥 이름 = 오각형 (오른쪽 위) */
       const wl={};W.concat(MW,PR).forEach(m=>{const L=Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1]);if(m.mk&&!(wl[m.mk]&&wl[m.mk].L>=L))wl[m.mk]={m,L};});   /* 벽·파라펫 이름 = 종류마다 가장 긴 것 하나에만 */
-      if(showMk)mem.forEach(m=>{const dx=m.b[0]-m.a[0],dy=m.b[1]-m.a[1];if(!m.mk||Math.hypot(dx,dy)<900*k||(wl[m.mk]&&wl[m.mk].m!==m))return;let an=((Math.atan2(dy,dx)*180/Math.PI)%360+360)%360;if(an>90.01&&an<=270.01)an-=180;   /* 글자는 읽는 방향으로 */
-        const ra=an*Math.PI/180,of=m.kind==='para'?m.t/2+650*k:(m.t/2+240*k)*(isWK(m.kind)?1:-1);text(m.mid[0]-Math.sin(ra)*of,m.mid[1]+Math.cos(ra)*of,300*k,m.mk,isWK(m.kind)?'0-S-WALL NAME':m.kind==='para'?'0-S-PARAPET':m.kind==='truss'?'0-S-TRUSS':'0-S-GIR NAME',{ha:1,va:2,rot:an});});
+      if(showMk)mem.forEach(m=>{const dx=m.b[0]-m.a[0],dy=m.b[1]-m.a[1];if(!m.mk||m.mk===defW||Math.hypot(dx,dy)<900*k||(wl[m.mk]&&wl[m.mk].m!==m))return;let an=((Math.atan2(dy,dx)*180/Math.PI)%360+360)%360;if(an>90.01&&an<=270.01)an-=180;   /* 글자는 읽는 방향으로 */
+        const ra=an*Math.PI/180,bm=m.kind==='beam',of=m.kind==='para'?m.t/2+650*k:isWK(m.kind)?m.t/2+240*k:-(m.t/2+(bm?330:240)*k),cx=m.mid[0]-Math.sin(ra)*of,cy=m.mid[1]+Math.cos(ra)*of;
+        if(bm){const hl=Math.max(900,250*m.mk.length+400)*k/2,hw=225*k,c=Math.cos(ra),s=Math.sin(ra),P=(u,v)=>[cx+u*c-v*s,cy+u*s+v*c];pline([[...P(-hl,-hw),0],[...P(hl,-hw),1],[...P(hl,hw),0],[...P(-hl,hw),1]],true,'0-S-GIR NAME');}   /* 보 이름 = 둥근 테두리 */
+        text(cx,cy,300*k,m.mk,isWK(m.kind)?'0-S-WALL NAME':m.kind==='para'?'0-S-PARAPET':m.kind==='truss'?'0-S-TRUSS':'0-S-GIR NAME',{ha:1,va:2,rot:an});});
       /* 치수: 위·왼쪽에 칸 치수 + 전체 (앱 화면의 바깥 치수와 같은 눈금) · 좁은 칸은 글자를 한 줄 위로 */
       const AX=autoAxes(p),xs=AX.xs.map(X),ys=AX.ys.map(Y).sort((a,b)=>a-b),x0=X(B[0]),x1=X(B[2]),yT=Y(B[1]),yB=Y(B[3]),D1=1135*k,th=1.8*sc;let st=0;
       const chain=(cs,vert)=>{let alt=false;for(let i=0;i+1<cs.length;i++){const a=cs[i],b=cs[i+1];alt=b-a<fmtD(b-a).length*th*0.8&&!alt;if(alt)st=1;
         const dl=vert?x0-D1:yT+D1,tp=alt?(vert?[dl-0.25*sc-th*2,(a+b)/2]:[(a+b)/2,dl+0.25*sc+th*2]):null;if(vert)dim(x0,a,x0,b,dl,true,sc,tp);else dim(a,yT,b,yT,dl,false,sc,tp);}};
       if(xs.length>1)chain(xs,false);if(ys.length>1)chain(ys,true);const D2=D1+(st?1500:1000)*k;
       if(xs.length>2)dim(xs[0],yT,xs[xs.length-1],yT,yT+D2,false,sc);if(ys.length>2)dim(x0,ys[0],x0,ys[ys.length-1],x0-D2,true,sc);
-      /* 축선 (기둥 줄) + 버블 — 세로줄 Y1…, 가로줄 X1… (위에서부터) */
-      if(plan&&p.cols.length>1){const OV=600*k,BR=450*k,top=yT+D2+900*k,lf=x0-D2-900*k,cl=j=>{const a=p.cols.map(c=>j?c.y:c.x).sort((x,y)=>x-y),r=[];a.forEach(v=>{if(!r.length||v-r[r.length-1]>10)r.push(v);});return r;};
-        cl(0).map(X).forEach((x,i)=>{line(x,yB-OV,x,top,'0-S-CEN');circle(x,top+BR,BR,'0-S-CEN');text(x,top+BR,330*k,'Y'+(i+1),'0-S-TEXT',{ha:1,va:2});});
-        cl(1).map(Y).forEach((y,i)=>{line(lf,y,x1+OV,y,'0-S-CEN');circle(lf-BR,y,BR,'0-S-CEN');text(lf-BR,y,330*k,'X'+(i+1),'0-S-TEXT',{ha:1,va:2});});}}
+      /* 축선 (기둥 줄) — 회사 도면처럼 버블 없이 선만 */
+      if(plan&&p.cols.length>1){const OV=600*k,top=yT+D2+300*k,lf=x0-D2-300*k,cl=j=>{const a=p.cols.map(c=>j?c.y:c.x).sort((x,y)=>x-y),r=[];a.forEach(v=>{if(!r.length||v-r[r.length-1]>10)r.push(v);});return r;};
+        cl(0).map(X).forEach(x=>line(x,yB-OV,x,top,'0-S-CEN'));cl(1).map(Y).forEach(y=>line(lf,y,x1+OV,y,'0-S-CEN'));}}
     /* 손 메모 = 스케치 선 그대로 · 조사 표시 = 이중 원 + 지시선 + 번호 · 사진 자리 */
     p0.pen.forEach(q=>{const z=rdp(q.pts,0.4);if(z.length>1)pline(z.map(v=>[X(v[0]),Y(v[1])]),false,'0-S-SKETCH');});
     p0.marks.forEach(m=>{const cx=X(m.x),cy=Y(m.y),R1=220*k,lx=cx+R1*0.71,ly=cy+R1*0.71,ex=lx+450*k,ey=ly+450*k;circle(cx,cy,R1,ML);circle(cx,cy,R1*0.35,ML);line(lx,ly,ex,ey,ML);line(ex,ey,ex+1400*k,ey,ML);text(ex+60*k,ey+70*k,330*k,mkLabel(m),ML,{va:1});});
     p0.photos.forEach(q=>{const cx=X(q.x),cy=Y(q.y);circle(cx,cy,150*k,ML);text(cx+220*k,cy,250*k,'P'+q.no,ML,{va:2});});
-    /* 제목 · 층고 · 축척 (첫 쪽 아래엔 현장명 · 부재 일람) */
-    const tx=X(A[0]),ty=Y(A[3])-1800*k,hs=plan?pageFl(p0).map(n=>{const f=D.floors.find(x=>x.n===n);return f&&f.h?`${n} H=${f.h}m`:'';}).filter(Boolean).join(' · '):'';
-    text(tx,ty,500*k,plan?`${flLabel(p0)} 구조평면도`:p0.type==='elev'?`${p0.name||'트러스'} 입면도`:(p0.name||'메모'),'0-S-TEXT');
-    text(tx,ty-450*k,250*k,[plan&&p0.hl.some(q=>pal(q.p).kind==='beam')&&'보 = 위층 바닥보',plan&&p0.hl.some(isPa)&&'파라펫 = 이 층 바닥 위',hs,plan&&D.slab&&`Slab ${D.slab}`,`S=1/${N}`].filter(Boolean).join('  ·  '),'0-S-TEXT');
-    if(!pi)[`${D.site||'현장'}   ${D.date}`].concat(showMk?Object.entries(MK.info).map(([n,d])=>`${n}   ${d}`):[]).forEach((t,i)=>text(tx,ty-(1400+i*420)*k,250*k,t,'0-S-TEXT'));
-    cur+=(A[2]-A[0])*U+9000*k;});
+    /* 도곽 한 장: 도곽 블록 · ⊕ 제목 (3.1.4 건축물 구조도 / 지상 N층 구조평면도) · 왼쪽 아래 표 · 표제란 (현장명·회사·날짜·축척·도면번호) */
+    const S=(bx,by)=>[sx+bx*k,by*k],T2=(bx,by,h,t,L,o)=>{const q=S(bx,by);text(q[0],q[1],h*k,t,L,o);},SL='0-S-SHEET';
+    ent('INSERT',SL,'AcDbBlockReference');g(2,'DS_FRAME');g(10,r3(sx));g(20,0);g(30,0);g(41,k);g(42,k);g(43,k);
+    const fl=pageFl(p0),c0=S(28328,1807),R0=436*k,nb=fl.length&&lvl(fl[fl.length-1])<5e3&&D.floors.find(f=>lvl(f.n)>lvl(fl[fl.length-1]));
+    circle(c0[0],c0[1],R0,'1313');line(c0[0]-R0,c0[1],c0[0]+6374*k,c0[1],'1313');line(c0[0],c0[1],c0[0],c0[1]+R0,'1313');
+    text(c0[0]+1235*k,c0[1]+165*k,323.5*k,'3.1.4 건축물 구조도','0',{va:1});
+    text(c0[0]+1233*k,c0[1]-557*k,286.9*k,plan?`${fl.length?korFl(fl):flLabel(p0)} 구조평면도`:p0.type==='elev'?`${p0.name||'트러스'} 입면도`:(p0.name||'메모'),'0',{va:1});
+    [plan&&p0.hl.some(q=>pal(q.p).kind==='beam')&&`보 = 위층${nb?'('+korFl([nb.n])+')':''} 바닥보`,plan&&p0.hl.some(isPa)&&'파라펫 = 이 층 바닥 위',plan&&D.slab&&`슬래브 THK ${D.slab}`].filter(Boolean).forEach((t,i)=>text(c0[0]+1233*k,c0[1]-(1000+i*300)*k,190*k,'※ '+t,'0-S-TEXT',{va:1}));
+    const tab=(xs,yb,hd,rows)=>{const top=yb+rows.length*410+568;[yb,top].concat(rows.map((_,i)=>yb+(i+1)*410)).forEach(y=>{const a=S(xs[0],y),b=S(xs[xs.length-1],y);line(a[0],a[1],b[0],b[1],SL);});
+      xs.forEach(x=>{const a=S(x,yb),b=S(x,top);line(a[0],a[1],b[0],b[1],SL);});const cell=(r,y)=>r.forEach((t,j)=>t&&T2((xs[j]+xs[j+1])/2,y,164,t,'0-S-TEXT',{ha:1,va:2}));
+      cell(hd,top-284);rows.forEach((r,i)=>cell(r,yb+(rows.length-1-i)*410+205));return top;};
+    if(plan){let y=1398;if(mRows.length)y=tab([553,2185,2999,6245],y,['ITEM','MARK','SIZE'],mRows)+415;if(fRows.length)tab([553,2185,6245],y,['층','높  이'],fRows);if(defW)T2(717,440,164,`*미표기 벽체: ${defW}`,'0-S-TEXT');}
+    ptl.forEach((t,i)=>T2(37989,24951+((ptl.length-1)/2-i)*470,282,t,SL,{ha:1,va:2}));
+    if(co.n)T2(37989,9789,184,co.n,SL,{ha:1,va:2});if(co.e)T2(37989,9523,117,co.e,SL,{ha:1,va:2});(co.a||'').split('\n').map(s=>s.trim()).filter(Boolean).slice(0,5).forEach((t,i)=>T2(37989,8874-i*380,153,t,SL,{ha:1,va:2}));
+    if(co.r)T2(36283,5130,154,co.r,SL,{va:2});T2(38552,6830,154,D.date,SL,{ha:1,va:2});T2(38040,2304,184,'1/'+N/2,SL,{va:2});T2(38040,1978,184,'1/'+N,SL,{va:2});T2(38040,1259,184,String(pi+1).padStart(2,'0'),SL,{va:2});});
 
   /* ── 조립 (AC1015): 블록 · 사전 · 표 · 머리 ── */
   const ENT=E;E=[];
@@ -1214,6 +1249,7 @@ function dxfOut(){
     g(0,'ENDBLK');g(5,H());g(330,br);g(100,'AcDbEntity');if(ps)g(67,1);g(8,'0');g(100,'AcDbBlockEnd');};
   g(0,'SECTION');g(2,'BLOCKS');blk(hMS,'*Model_Space');blk(hPS,'*Paper_Space',true);
   blk(hDot,'_Dot',false,()=>{OWN=hDot;ent('LWPOLYLINE','0','AcDbPolyline');g(90,2);g(70,1);g(43,0.5);g(10,-0.25);g(20,0);g(42,1);g(10,0.25);g(20,0);g(42,1);});   /* 점 화살표 */
+  blk(hFr,'DS_FRAME',false,()=>{OWN=hFr;FRAME.L.forEach(q=>line(...q,'0'));FRAME.F.forEach(([a,b,c,d,w])=>w<20?line(a,b,c,d,'0'):pline([[a,b],[c,d]],false,'0',w));FRAME.T.forEach(([x,y,h,t])=>text(x,y,h,t,'0'));});   /* 회사 도곽 */
   DIMS.forEach(d=>blk(d.hb,d.nm,false,()=>{OWN=d.hb;dimBody(d);},1));g(0,'ENDSEC');const BLK=E;E=[];
   g(0,'SECTION');g(2,'OBJECTS');g(0,'DICTIONARY');g(5,hDict);g(330,0);g(100,'AcDbDictionary');g(281,1);g(3,'ACAD_GROUP');g(350,hGrp);g(3,'ACAD_PLOTSTYLENAME');g(350,hPSN);
   g(0,'DICTIONARY');g(5,hGrp);g(330,hDict);g(100,'AcDbDictionary');g(281,1);
@@ -1222,7 +1258,7 @@ function dxfOut(){
   const tbl=(nm,n,body,ex)=>{g(0,'TABLE');g(2,nm);g(5,hT[nm]);g(330,0);g(100,'AcDbSymbolTable');g(70,n);if(ex)ex();if(body)body();g(0,'ENDTAB');};
   const rec=(tp,sub,nm,hc)=>{g(0,tp);g(hc||5,H());g(330,hT[tp]);g(100,'AcDbSymbolTableRecord');g(100,sub);g(2,nm);g(70,0);};
   const LTD=[['ByBlock','',[]],['ByLayer','',[]],['Continuous','Solid line',[]],['CENTER','Center ____ _ ____',[12.7,-2.54,2.54,-2.54]],['DASHED','Dashed __ __ __',[3.175,-1.5875]],['HIDDEN','Hidden _ _ _',[1.5875,-0.79375]],['HIDDEN2','Hidden (.5x) _ _ _',[0.79375,-0.396875]]];
-  const LAY=[['0',7],['0-S-COL',2],['0-S-WALL',2],['0-S-GIR',3,'DASHED'],['0-S-CEN',1,'CENTER'],['0-S-DIM',8,0,5],['0-S-TEXT',7],['0-S-COL NAME',6],['0-S-GIR NAME',3,'HIDDEN2'],['0-S-WALL NAME',5],['0-S-TRUSS',40],['0-S-PARAPET',30],['0-S-BRICK',32],['0-S-STAIR',7],['0-S-SLAB',7],['0-S-SLAB NAME',4],['0-S-SKETCH',1],[ML,10]];   /* 사내 템플릿 색·선종류 */
+  const LAY=[['0',7],['0-S-COL',2],['0-S-WALL',2],['0-S-GIR',3,'DASHED'],['0-S-CEN',1,'CENTER'],['0-S-DIM',8,0,5],['0-S-TEXT',7],['0-S-COL NAME',6],['0-S-GIR NAME',3],['0-S-SHEET',7],['1313',7],['0-S-WALL NAME',5],['0-S-TRUSS',40],['0-S-PARAPET',30],['0-S-BRICK',32],['0-S-STAIR',7],['0-S-SLAB',7],['0-S-SLAB NAME',4],['0-S-SKETCH',1],[ML,10]];   /* 사내 템플릿 색·선종류 */
   g(0,'SECTION');g(2,'TABLES');tbl('VPORT',0);
   tbl('LTYPE',LTD.length,()=>LTD.forEach(([nm,ds,pt])=>{rec('LTYPE','AcDbLinetypeTableRecord',nm);g(3,ds);g(72,65);g(73,pt.length);g(40,r3(pt.reduce((a,v)=>a+Math.abs(v),0)));pt.forEach(v=>{g(49,v);g(74,0);});}));
   tbl('LAYER',LAY.length,()=>LAY.forEach(([nm,cc,lt,lw])=>{rec('LAYER','AcDbLayerTableRecord',esc(nm));g(62,cc);g(6,lt||'Continuous');g(370,lw||-3);g(390,hPH);}));
@@ -1231,7 +1267,7 @@ function dxfOut(){
   tbl('VIEW',0);tbl('UCS',0);tbl('APPID',1,()=>{rec('APPID','AcDbRegAppTableRecord','ACAD');});
   tbl('DIMSTYLE',2,()=>{rec('DIMSTYLE','AcDbDimStyleTableRecord','Standard',105);rec('DIMSTYLE','AcDbDimStyleTableRecord','150',105);
     g(40,200);g(41,0.8);g(42,1);g(43,6);g(44,1);g(73,0);g(74,0);g(77,1);g(78,8);g(140,1.8);g(147,0);g(172,1);g(173,1);g(174,1);g(176,7);g(177,7);g(178,7);g(271,0);g(277,6);g(278,44);g(279,2);g(289,1);g(340,hSty);g(343,hDot);g(344,hDot);},()=>{g(100,'AcDbDimStyleTable');});
-  tbl('BLOCK_RECORD',3+DIMS.length,()=>{[[hMS,'*Model_Space'],[hPS,'*Paper_Space'],[hDot,'_Dot']].concat(DIMS.map(d=>[d.hb,d.nm])).forEach(([h,nm])=>{g(0,'BLOCK_RECORD');g(5,h);g(330,hT.BLOCK_RECORD);g(100,'AcDbSymbolTableRecord');g(100,'AcDbBlockTableRecord');g(2,nm);});});
+  tbl('BLOCK_RECORD',4+DIMS.length,()=>{[[hMS,'*Model_Space'],[hPS,'*Paper_Space'],[hDot,'_Dot'],[hFr,'DS_FRAME']].concat(DIMS.map(d=>[d.hb,d.nm])).forEach(([h,nm])=>{g(0,'BLOCK_RECORD');g(5,h);g(330,hT.BLOCK_RECORD);g(100,'AcDbSymbolTableRecord');g(100,'AcDbBlockTableRecord');g(2,nm);});});
   g(0,'ENDSEC');const TBL=E;E=[];
   g(0,'SECTION');g(2,'HEADER');g(9,'$ACADVER');g(1,'AC1015');g(9,'$DWGCODEPAGE');g(3,'ANSI_949');g(9,'$HANDSEED');g(5,(HN+16).toString(16).toUpperCase());
   g(9,'$INSUNITS');g(70,4);g(9,'$MEASUREMENT');g(70,1);g(9,'$LTSCALE');g(40,N);g(9,'$EXTNAMES');g(290,1);g(0,'ENDSEC');

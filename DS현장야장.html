@@ -87,7 +87,7 @@ const KC={wall:['#343a40','#868e96','#795548','#495057'],mas:['#8b4513','#a0522d
 const HINT={mem:'위에서 색 고르고: 톡 = 기둥, 긋기 = 보·벽 (위에서 보|철콘벽|조적벽|트러스|파라펫 · 규격 고름) · 한 획 = 한 부재 (둥글게 그으면 곡선) · 가로·세로(5° 안)는 곧게, 사선은 그은 각도대로, 길이는 0.1 m 단위 (펜 뗄 때 흔들려도 보이던 숫자 그대로) · 기둥·끝에 펜을 0.4초쯤 대고 있으면 × 로 잡힘 → 옮기면 그 가로·세로 줄에 점선으로 맞춰 줌 · 잡은 기둥에서 보 위로 옮기면 「기둥에서 ○ m」(0.1 m 단위) · 기둥 규격 다르면 다른 색으로 · 찍힌 기둥 다시 톡 = 90° · S펜 옆 버튼 = 지우개',
   dim:'부재 톡 = 길이 고치기 (그 부재 끝의 기둥 줄이 옮겨짐) · 바깥 치수 숫자 톡 = 그 간격 고치기 · 부재 옆에 숫자를 써도 됨 · 치수는 최외곽에 자동 (기둥 줄, 없으면 벽 줄) · 부재 길이는 부재 가운데 (사선도) · 단위 m (6000 = 6)',
   memo:'자유 메모 (실명·Mirror·특기사항 등 — PDF·캐드 도면에 그린 그대로 들어감)',mark:'조사 종류 고르고 위치 톡 → 바로 카메라 (찍은 사진은 그 표시 옆에)',photo:'사진 찍을 위치 톡 → 카메라',del:'지울 것을 톡 또는 문지르기',
-  sel:'톡 = 선택 (같은 곳 또 톡 = 밑에 겹친 부재) · 빈 곳에서 둘러치기 = 올가미 (걸린 것 함께 옮기기·복사·지우기, 다른 층 탭에서 붙이기) · [⬚ 박스] = 네모로 고르기 (왼→오른 = 다 든 것 · 오른→왼 = 닿은 것) · 벽·보를 고르면 [＋위에 보]·[＋파라펫] · 끌어서 옮기기 · 선 끝 동그라미 끌기 = 늘이기/줄이기 · ◇ 끌기 = 곡선으로 휘기 · 아래 색 버튼 = 규격 바꾸기 · 기둥을 옮기면 붙은 선도 따라옴',
+  sel:'톡 = 선택 (같은 곳 또 톡 = 밑에 겹친 부재) · 빈 곳에서 둘러치기 = 올가미 (걸린 것 함께 옮기기·복사·지우기, 다른 층 탭에서 붙이기) · [⬚ 박스] = 네모로 고르기 (왼→오른 = 다 든 것 · 오른→왼 = 닿은 것) · 또 둘러치기·박스 = 더 고르기 · 빈 곳 톡 = 다 풀기 · 벽·보를 고르면 [＋위에 보]·[＋파라펫] · 끌어서 옮기기 · 선 끝 동그라미 끌기 = 늘이기/줄이기 · ◇ 끌기 = 곡선으로 휘기 · 아래 색 버튼 = 규격 바꾸기 · 기둥을 옮기면 붙은 선도 따라옴',
   area:'위에서 고르고, 한 모서리에서 반대쪽 모서리로 끌기 = 네모로 들어감 (0.1 m 단위 · 기둥·벽에 붙음 · 사선 벽 위에서 시작하면 그 벽 방향) · 계단은 시작한 쪽이 아래, 긴 쪽으로 올라감 · 그리고 나면 위 선택 줄에서 방향·단수·크기 고침 · 있는 것 톡 = 다시 고르기 · 부재로 돌아가기 = ✏ 부재',
   bgadj:'배경 맞추기 — 펜·한 손가락으로 끌기 = 이동 · 두 손가락 = 크기·회전'};
 const BEAM_C=['#f5c518','#4dabf7','#9775fa','#3bc9db','#ff8787','#69db7c','#a9743b','#2b8a7e','#e599f7','#c9a227'];
@@ -686,8 +686,8 @@ function lenLabel(t,x,y){g.save();g.font='bold 15px sans-serif';const w=g.measur
 function startAct(){clearTimeout(inkT);if(tool==='del'&&erase(act.a,1)){save();draw();}
   if(tool==='sel'&&mir&&grp){act.mir=1;return;}   /* ⇋ 반전 축 */
   if(tool==='sel'&&!lasso&&inGrp(act.a)){act.g=1;return;}   /* 고른 묶음 안 = 함께 끌기 (톡이면 뗄 때 하나 선택) */
-  if(tool==='sel'&&lasso){act.las=1;act.box=lasso==='box';sel=grp=null;return ui();}
-  if(tool==='sel'){grp=null;const h=hitSel(act.a);act.las=!h;act.was=sel;sel=h&&{k:h.k,i:h.i};act.drag=h&&dragStart(h);if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}   /* 고른 부재 규격이 지금 펜 (스포이드) */
+  if(tool==='sel'&&lasso){act.las=1;act.box=lasso==='box';sel=null;return ui();}   /* 고른 묶음은 그대로 → 둘러친 것을 더함 */
+  if(tool==='sel'){const h=hitSel(act.a);if(h)grp=null;act.las=!h;act.was=sel;sel=h&&{k:h.k,i:h.i};act.drag=h&&dragStart(h);if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}   /* 고른 부재 규격이 지금 펜 (스포이드) */
   if(tool==='bgadj'&&pg().bg)act.bg0=[pg().bg.x,pg().bg.y];}
 cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
   if(touches.has(e.pointerId)&&!(act&&act.id===e.pointerId)){touches.set(e.pointerId,s);const st=gState();
@@ -722,8 +722,9 @@ cv.onpointerup=cv.onpointercancel=e=>{if(touches.has(e.pointerId)){touches.delet
   else if(tool==='mem'){if(tap){penId=penAt('col').id;mkCol(a.a);}else{penId=penAt('line').id;mkPoly(liftTrim(a,e.timeStamp),a);}}
   else if(tool==='sel'&&a.mir){if(tap)toast('축은 끌어서 그어 주세요');else mirDo(mirAxis(a,b));}
   else if(tool==='sel'&&a.g){if(!a.org){grp=null;const h=hitSel(a.a);sel=h&&{k:h.k,i:h.i};if(h&&(h.k==='hl'||h.k==='cols')){penId=pg()[h.k][h.i].p;penColor=pal(penId).c;}ui();}}
-  else if(tool==='sel'&&a.las&&!tap){const L=a.box?lassoHit(pg(),boxPts(a),!boxCross(a)):lassoHit(pg(),a.pts);lasso=false;if(L.length)grp={it:L};else toast('걸린 부재가 없습니다 — 부재에 닿게 둘러 주세요');ui();}
-  else if(tool==='sel'&&tap&&!a.drag)dimNumTap(a.a);
+  else if(tool==='sel'&&a.las&&!tap){const L=a.box?lassoHit(pg(),boxPts(a),!boxCross(a)):lassoHit(pg(),a.pts);lasso=false;const G=grp?grp.it:[],N=L.filter(x=>!G.some(y=>y[1]===x[1]));   /* 또 둘러치기·박스 = 더 고르기 */
+    if(N.length){grp={it:G.concat(N)};if(G.length)toast(`더 골랐습니다 — 모두 ${grpTxt(grp.it)} (빈 곳 톡 = 다 풀기)`);}else toast(G.length?'새로 걸린 부재가 없습니다':'걸린 부재가 없습니다 — 부재에 닿게 둘러 주세요');ui();}
+  else if(tool==='sel'&&tap&&!a.drag){if(grp){grp=null;ui();}dimNumTap(a.a);}   /* 빈 곳 톡 = 고른 것 다 풀기 */
   else if(tool==='sel'&&tap&&a.was&&a.was.k==='hl'&&sel&&sel.k==='hl'&&!a.drag.moved){const L=hlAt(a.a,pg(),26/V.z),j=L.indexOf(a.was.i);if(j>=0&&L.length>1){sel.i=L[(j+1)%L.length];penId=selItem().p;penColor=pal(penId).c;ui();toast(`밑에 겹친 ${KIND[pal(penId).kind]}을(를) 골랐습니다 — 다시 톡 = 다음 것`);}}   /* 고른 것을 또 톡 = 겹친 다음 부재 */
   else if(tool==='dim'){if(tap&&!nearInk(a.a)){processInk();dimTap(a.a);}else{addInk(a.pts);return;}}
   else if(tool==='memo'){if(a.pts.length>1){mod();pg().pen.push({c:memoC,w:memoW,pts:a.pts.filter((q,i)=>i%2===0||i===a.pts.length-1).map(q=>q.map(r1))});}}
@@ -772,7 +773,7 @@ function curRender(){if(tool==='mark'){$('cur').innerHTML='<b>조사</b>'+Object
     <b style="margin-left:6px">긋기</b>=${LK.map(k=>`<button data-ck="${k}" class="${k===lk?'on':''}" style="height:36px;min-width:40px;padding:0 6px">${KIND[k]}</button>`).join('')}<select data-cs="line" style="height:36px;width:104px;${lp&&lp.spec?'':'border:2px solid #e03131'}">${opts(lk,lp&&lp.spec)}</select>${tool==='sel'?`<button data-la="1" class="${lasso==='1'?'on':''}" style="height:36px;margin-left:6px">⭕ 올가미</button><button data-la="box" class="${lasso==='box'?'on':''}" style="height:36px">⬚ 박스</button>`:'<button data-ta="1" style="height:36px;margin-left:6px">▤ 계단</button>'}`;}
 $('cur').onchange=e=>{const g=e.target.dataset.cs;if(!g)return;const v=e.target.value,k=penAt(g==='col'?'col':'line');if(v==='__')return penDlg(k.id);if(v){mod();k.spec=v;save();}ui();};
 $('cur').onclick=e=>{const ab=e.target.closest('[data-ak]');if(ab){arK=ab.dataset.ak;return ui();}
-  if(e.target.closest('[data-la]')){const v=e.target.closest('[data-la]').dataset.la;lasso=lasso===v?false:v;sel=grp=null;ui();return lasso&&toast(lasso==='box'?'네모로 끌어 고르세요 — 왼→오른쪽 = 다 든 것만 · 오른→왼쪽 = 닿은 것까지':'부재를 둘러치세요 — 닿은 것까지 걸립니다');}
+  if(e.target.closest('[data-la]')){const v=e.target.closest('[data-la]').dataset.la;lasso=lasso===v?false:v;sel=null;ui();return lasso&&toast(lasso==='box'?'네모로 끌어 고르세요 — 왼→오른쪽 = 다 든 것만 · 오른→왼쪽 = 닿은 것까지':'부재를 둘러치세요 — 닿은 것까지 걸립니다');}
   if(e.target.closest('[data-ta]')){processInk();tool='area';sel=null;return ui();}const t=e.target.closest('[data-mt],[data-mp],[data-mh],[data-mz]');if(t){if(t.dataset.mz)return zipPhotos();if(t.dataset.mt)markT=t.dataset.mt;else if(t.dataset.mh)showMarks=!showMarks;else markPhoto=!markPhoto;return ui();}const m=e.target.closest('[data-mc],[data-mw]');if(m){if(m.dataset.mc)memoC=m.dataset.mc;else memoW=+m.dataset.mw;return ui();}const b=e.target.closest('[data-ck]');if(!b)return;mod();const kd=b.dataset.ck;let k=penAt('line',kd);if(k.kind!==kd&&['para','mas'].some(x=>x===kd||x===k.kind)){k=p0Pen(kd);penColor=k.c;}else k.kind=kd;tool='mem';save();ui();toast(`이 색으로 그으면 ${KIND[k.kind]}`);};
 const p0Pen=kd=>pg().hl.map(h=>pal(h.p)).reverse().find(k=>k.kind===kd)||D.pal.find(k=>k.kind===kd)||penFor(kd,'');   /* 파라펫·조적벽은 늘 제 색으로 — 그린 철콘벽 색을 통째로 조적벽으로 바꾸지 않음 */
 $('sws').onclick=e=>{const b=e.target.closest('[data-c]');if(b)pickColor(b.dataset.c);};$('cCustom').oninput=e=>pickColor(e.target.value);

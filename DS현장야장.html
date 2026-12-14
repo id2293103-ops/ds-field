@@ -248,7 +248,7 @@ function arCorner(P,e,b,th){const f=(e+2)%4,F=P[f],u=[Math.cos(th),Math.sin(th)]
 function arEnd(F,q,p,tol,th){TRK=[];const n=snapNode(q,p,tol);if(n)return n;const w=snapSeg(q,p,tol*.5),t=!w&&!th?track(q,tol*.75,3):null,b=w||t||q,u=[Math.cos(th),Math.sin(th)],d=[b[0]-F[0],b[1]-F[1]],D2=[d[0]*u[0]+d[1]*u[1],-d[0]*u[1]+d[1]*u[0]],at=v=>[F[0]+v[0]*u[0]-v[1]*u[1],F[1]+v[0]*u[1]+v[1]*u[0]];
   [0,1].forEach(j=>{const v=D2.slice();v[j]=Math.round(v[j]/4)*4;if(w?p.hl.some(s=>sDist(at(v),s)<.3):!(t&&TRK.some(([g])=>Math.abs(g[j]-t[j])<.05)))D2[j]=v[j];});return at(D2);}   /* 벽·줄에 붙은 쪽은 그대로 */
 /* 그은 획 → 네모: 시작점이 닿은 곧은 부재가 모두 사선이면 그 방향 */
-function arQuad(pts){const p=withBelow(pg()),tol=SNAP/V.z,a=snapPt(pts[0],p,tol)[0],H=p.hl.filter(s=>!s.h&&sDist(a,s)<1).map(s=>{const t=Math.atan2(s.pts[1][1]-s.pts[0][1],s.pts[1][0]-s.pts[0][0]),h=Math.PI/2;return t-Math.round(t/h)*h;}),th=H.length&&H.every(t=>Math.abs(t)>.01)?H[0]:0;
+function arQuad(pts){const p=withBelow(pg()),tol=SNAP,a=snapPt(pts[0],p,tol)[0],H=p.hl.filter(s=>!s.h&&sDist(a,s)<1).map(s=>{const t=Math.atan2(s.pts[1][1]-s.pts[0][1],s.pts[1][0]-s.pts[0][0]),h=Math.PI/2;return t-Math.round(t/h)*h;}),th=H.length&&H.every(t=>Math.abs(t)>.01)?H[0]:0;
   const b=arEnd(a,pts[pts.length-1],p,tol,th),Q=arCorner([0,0,0,0].map(()=>a),2,b,th);if(!Q)return null;
   return{k:arK,pts:Math.hypot(Q[1][0]-Q[0][0],Q[1][1]-Q[0][1])>=Math.hypot(Q[3][0]-Q[0][0],Q[3][1]-Q[0][1])?Q:[Q[0],Q[3],Q[2],Q[1]]};}   /* 0→1 = 긴 쪽 */
 function mkArea(a,tap){const p=pg();if(p.type!=='plan')return toast('계단은 평면 쪽에 그립니다');
@@ -259,8 +259,8 @@ function mkArea(a,tap){const p=pg();if(p.type!=='plan')return toast('계단은 �
 function arSize(a,L,W){const[l,w]=arL(a),[o,x,,y]=a.pts,f=(q,k)=>[r1(o[0]+(q[0]-o[0])*k),r1(o[1]+(q[1]-o[1])*k)],X=f(x,L/l),Y=f(y,W/w);a.pts=[o,X,[r1(X[0]+Y[0]-o[0]),r1(X[1]+Y[1]-o[1])],Y];}
 
 /* ── 맞춤(스냅) ── */
-const GRID=40;let gridSnap=(()=>{try{return !!localStorage.getItem('ds_field_grid');}catch(e){return false;}})();   /* 모눈 1칸 = 1 m, 맞춤은 반 칸(0.5 m) 단위 */
-const gs=q=>gridSnap?[Math.round(q[0]/4)*4,Math.round(q[1]/4)*4]:q;   /* 0.1 m 단위 */
+const GRID=40;let gridSnap=(()=>{try{return !!localStorage.getItem('ds_field_grid');}catch(e){return false;}})();   /* 모눈 1칸 = 1 m · 점은 늘 0.1 m 단위 */
+const gs=q=>[Math.round(q[0]/4)*4,Math.round(q[1]/4)*4];   /* 늘 0.1 m 단위 → 기둥 간격·부재 길이가 0.1 m 로 떨어짐 */
 function nodes(p){const o=p.cols.map(c=>[c.x,c.y]);p.hl.forEach(s=>o.push(s.pts[0],s.pts[1]));(p.areas||[]).forEach(a=>o.push(...a.pts));return o;}
 /* 펜이 기둥에 닿음: 중심 가까이 또는 실제 몸통 안 */
 const inCol=(c,q,tol)=>{const G=colGeom(c);return Math.hypot(c.x-q[0],c.y-q[1])<tol||(Math.abs(c.x-q[0])<=G.w*GRID/2000&&Math.abs(c.y-q[1])<=G.h*GRID/2000);};
@@ -309,8 +309,8 @@ function guideDraw(){if(!trkOn())return;liveTrk();const S=w=>[w[0]*V.z+V.ox,w[1]
   g.setLineDash([6,4]);TRK.forEach(([n,r])=>{const a=S(n),b=S(r),e=40/(Math.hypot(b[0]-a[0],b[1]-a[1])||1);g.beginPath();g.moveTo(...a);g.lineTo(b[0]+(b[0]-a[0])*e,b[1]+(b[1]-a[1])*e);g.stroke();});   /* 보조선: 잡힌 점 → 맞춘 자리 (조금 더 길게) */
   g.restore();}
 /* 한 점 맞춤: 가까운 기둥 중심·부재 끝 → 펜이 선에 닿아 있으면 선 위 → 모눈(켰을 때). 반환 [점, 종류] */
-function snapPt(q,p,tol){SEGI=null;TRK=[];let n=snapNode(q,p,tol);if(n)return[n,'node'];n=snapSegQ(q,p,tol*0.5)||snapSeg(q,p,tol*0.5,1);if(n)return[n,'seg'];n=track(q,tol*0.75,3);if(n)return[n,'trk'];return[gs(q),gridSnap?'grid':'free'];}
-const SNAP=16;   /* 화면 px — 이 안이면 붙음 */
+function snapPt(q,p,tol){SEGI=null;TRK=[];let n=snapNode(q,p,tol);if(n)return[n,'node'];n=snapSegQ(q,p,tol*0.5)||snapSeg(q,p,tol*0.5,1);if(n)return[n,'seg'];n=track(q,tol*0.75,3);if(n)return[n,'trk'];return[gs(q),'grid'];}
+const SNAP=4;   /* 붙는 범위 = 0.1 m (확대와 상관없이) — 기둥은 그 크기 안이면 붙음 */
 const ORTHO=Math.tan(5*Math.PI/180),nearAxis=(a,b)=>Math.abs(a)<Math.max(Math.abs(b)*ORTHO,6/V.z);   /* 가로·세로로 곧게 펴는 범위: 5° 안 (짧은 선은 손떨림 6 px) — 그 밖은 그은 각도 그대로 */
 /* 펜 뗀 곳 → 시작점에서: 가로·세로(5° 안)면 곧게, 아니면 그은 각도 그대로 · 길이는 0.1 m 단위 — [끝점, 가로?, 세로?] */
 /* 길이 맞춤 (0.1 m 단위) — st = 지금 긋는 획 (그은 동안 기억)
@@ -332,12 +332,12 @@ function snapSegQ(q,p,tol){let bt=null,bd=tol;p.hl.forEach(s=>{if(s.h)return;con
   const rp=along(ref),st=0.1*GRID,np=rp+Math.round((pos-rp)/st)*st;if(np<=0.5||np>=L-0.5)return null;
   SEGI={ref:[ref[0],ref[1]],m:Math.abs(np-rp)/GRID,col:p.cols.some(k=>Math.hypot(k.x-ref[0],k.y-ref[1])<1)};return[r1(a[0]+ux*np),r1(a[1]+uy*np)];}
 const segTxt=I=>`${I.col?'기둥':'끝'}에서 ${I.m.toFixed(1)} m`;
-function polySegs(pts,st){const p=pg(),tol=SNAP/V.z,v=[pts[0],pts[pts.length-1]],segs=[];SEGE=null;   /* 한 획 = 무조건 한 직선 (시작점 → 펜 뗀 곳) */let[a,k0]=snapPt(v[0],p,tol);TRK=[];
+function polySegs(pts,st){const p=pg(),tol=SNAP,v=[pts[0],pts[pts.length-1]],segs=[];SEGE=null;   /* 한 획 = 무조건 한 직선 (시작점 → 펜 뗀 곳) */let[a,k0]=snapPt(v[0],p,tol);TRK=[];
   for(let i=1;i<v.length;i++){const[pb,hor,ver]=polar(a,v[i],st),q=hor||ver?pb:v[i];let b=pb;   /* 사선은 펜 뗀 자리 그대로 기둥·끝을 찾음 (길이 맞추기 전) */
     const nn=snapNode(q,p,tol)||snapNode(v[i],p,tol),nb=nn||snapSeg(q,p,tol*0.5);   /* 긋는 동안은 안 붙음 — 끝이 기둥·끝점 바로 위면 그 점, 선 바로 위면 그 선에만 */
     if(nb)b=p.type==='plan'&&hor?[nb[0],a[1]]:p.type==='plan'&&ver?[a[0],nb[1]]:nb;   /* 평면은 곧게 우선, 트러스 입면은 절점 잇기 우선 */
-    else b=trackEnd(a,v[i],[pb,hor,ver],tol*0.75)||pb;   /* 잡아 둔 기둥의 줄에 맞춤 */
-    if(Math.hypot(b[0]-a[0],b[1]-a[1])<18/V.z)continue;const sg=[a.map(r1),b.map(r1)],h=bow(pts);if(h)sg.push(gridSnap?Math.round(h/4)*4:r1(h));sg.k0=k0;sg.nn=nn;sg.ax=hor?1:ver?0:null;segs.push(sg);a=b;}   /* [시작, 끝, 솟음?] */
+    else if(hor||ver)b=trackEnd(a,v[i],[pb,hor,ver],tol*0.75)||pb;   /* 가로·세로는 잡아 둔 기둥의 줄에 맞춤 · 사선은 부재 길이 0.1 m 그대로 */
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<18/V.z)continue;const sg=[a.map(r1),b.map(r1)],h=bow(pts);if(h)sg.push(Math.round(h/4)*4);sg.k0=k0;sg.nn=nn;sg.ax=hor?1:ver?0:null;segs.push(sg);a=b;}   /* [시작, 끝, 솟음?] */
   return segs;}
 /* 직각 맞춤 (평면의 곧은 부재): 거의 가로·세로로 그은 부재의 끝이 기둥·끝점에 붙는데 줄이 어긋나 있으면 (눈대중으로 그리면 늘 조금 어긋남)
    ① 시작점이 빈 곳·직각 부재 위면 시작점을 밀어 맞추고 ② 둘 다 끝점이면 한쪽 끝점을 거기 붙은 직각 부재를 따라 밀어 맞춤 (그 부재 길이만 조금 바뀜) — 못 맞추면 그은 대로 둠
@@ -388,7 +388,7 @@ function markMap(){if(mkCache&&mkCache.v===MKV)return mkCache;const m=new Map(),
     else if(isWK(k.kind)||k.kind==='para')m.set(s,name({wall:'W',mas:'MW',para:'PA'}[k.kind],nspec(k.spec)||'#'+k.id,k.spec||'(규격 없음)'));}));
   return mkCache={v:MKV,m,info};}
 const lenM=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])/GRID;   /* 그린 길이 (m, 모눈 1칸 = 1 m) */
-function mkCol(q){const p=pg(),tol=SNAP/V.z,hit=p.cols.find(c=>inCol(c,q,tol));
+function mkCol(q){const p=pg(),tol=SNAP,hit=p.cols.find(c=>inCol(c,q,16/V.z));
   if(hit){mod();if(hit.p!==penId)hit.p=penId;else hit.r=hit.r?0:1;return;}   /* 찍힌 기둥 톡 = 90° 돌림 (다른 기둥 색이면 종류만 바꿈) */
   q=colSnap(q,withBelow(p),null,tol);mod();p.cols.push({p:penId,x:r1(q[0]),y:r1(q[1])});}
 /* 기둥 자리: 가까운 기둥·선 끝 → 잡아 둔 기둥의 가로·세로 줄 → 모눈(켰을 때) */
@@ -398,7 +398,7 @@ function colSnap(q,p,cols,tol){TRK=[];return snapNode(q,p,tol)||track(q,tol*0.75
 
 
 /* 최외곽 자동 치수: 기둥 줄(없으면 벽 줄)마다 눈금 + 전체 길이 — 값 = 그림 길이 (부재 톡 → 길이 고치면 따라 바뀜) · 부재 하나하나 길이는 부재 가운데에 */
-const fmtM=m=>String(Math.round(m*100)/100);
+const fmtM=m=>String(Math.round(m*10)/10);   /* 0.1 m 단위로만 */
 function autoAxes(p){const plan=p.type==='plan',H=plan?p.hl.filter(s=>pal(s.p).kind!=='truss'):p.hl,N=nodes({cols:p.cols,hl:H}),u=a=>{a.sort((x,y)=>x-y);const o=[];a.forEach(v=>{if(!o.length||v-o[o.length-1]>10)o.push(v);});return o;};
   const cx=u(p.cols.map(c=>c.x)),cy=u(p.cols.map(c=>c.y)),ax=u(N.map(n=>n[0])),ay=u(N.map(n=>n[1])),W=H.filter(isWall),NP=H.filter(s=>!isPa(s)),LW=W.length?W:NP.length?NP:H,
     ln=(k,A)=>plan?u([A[0],A[A.length-1]].concat(LW.filter(s=>!s.h&&Math.abs(s.pts[0][k]-s.pts[1][k])<0.6).map(s=>s.pts[0][k]))):A;   /* 평면: 벽 줄 (벽 없으면 보 줄) + 양 끝 · 입면: 부재 끝 */
@@ -447,7 +447,7 @@ const itPts=([k,o])=>k==='cols'?[[o.x,o.y]]:k==='hl'?sPts(o):o.pts,grpBox=()=>{c
 const inGrp=q=>{if(!grp)return false;const b=grpBox();return q[0]>=b[0]&&q[0]<=b[2]&&q[1]>=b[1]&&q[1]<=b[3];};
 const grpTxt=L=>{const n={};L.forEach(([k,o])=>{const t=k==='cols'?'기둥':k==='areas'?o.k==='C'?'캐노피':'계단':KIND[pal(o.p).kind];n[t]=(n[t]||0)+1;});return Object.entries(n).map(x=>x.join(' ')).join(' · ');};
 /* 함께 옮기기: 한 점이 다른 기둥·끝에 닿으면 거기에, 아니면 가로·세로 곧게 + 0.1 m 단위 · 밖에 남은 부재의 끝은 안 따라옴 */
-function grpMove(a,dl){const p=pg(),S=new Set(grp.it.map(x=>x[1])),oth=nodes({cols:p.cols.filter(c=>!S.has(c)),hl:p.hl.filter(s=>!S.has(s)),areas:p.areas.filter(s=>!S.has(s))}),gb=ghostPg();if(gb)oth.push(...nodes({cols:gb.cols,hl:[],areas:gb.areas}));let bd=SNAP/V.z,d=null;   /* 아래층 기둥에도 붙음 */
+function grpMove(a,dl){const p=pg(),S=new Set(grp.it.map(x=>x[1])),oth=nodes({cols:p.cols.filter(c=>!S.has(c)),hl:p.hl.filter(s=>!S.has(s)),areas:p.areas.filter(s=>!S.has(s))}),gb=ghostPg();if(gb)oth.push(...nodes({cols:gb.cols,hl:[],areas:gb.areas}));let bd=SNAP,d=null;   /* 아래층 기둥에도 붙음 */
   a.org.forEach(([k,o])=>(k==='cols'?[[o.x,o.y]]:o.pts).forEach(q=>oth.forEach(n=>{const e=[n[0]-q[0],n[1]-q[1]],h=Math.hypot(e[0]-dl[0],e[1]-dl[1]);if(h<bd){bd=h;d=e;}})));
   if(!d){const[b,h,v]=polar([0,0],dl);d=h||v?b:dl.map(x=>Math.round(x/4)*4);}grp.it.forEach(([k,o],i)=>{const O=a.org[i][1];if(k==='cols'){o.x=O.x;o.y=O.y;}else o.pts=O.pts.map(q=>q.slice());mvIt(k,o,d);});a.d=d;}
 function grpDraw(){if(!grp)return;const b=grpBox(),u=1/V.z;g.save();g.translate(V.ox,V.oy);g.scale(V.z,V.z);g.lineCap='round';g.strokeStyle='rgba(28,126,214,.38)';
@@ -455,7 +455,7 @@ function grpDraw(){if(!grp)return;const b=grpBox(),u=1/V.z;g.save();g.translate(
   g.strokeStyle='#1c7ed6';g.lineWidth=1.6*u;g.setLineDash([7*u,5*u]);g.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.restore();
   if(act&&act.d)lenLabel([act.d[0]&&`${act.d[0]>0?'→':'←'} ${fmtM(Math.abs(act.d[0])/GRID)}`,act.d[1]&&`${act.d[1]>0?'↓':'↑'} ${fmtM(Math.abs(act.d[1])/GRID)}`].filter(Boolean).join('  ')+' m',b[0]*V.z+V.ox,b[1]*V.z+V.oy);}
 /* ⇋ 반전 (캐드 MI): 고른 묶음 → 축을 가로·세로로 그음 (시작점은 기둥·끝에 붙음, 아니면 0.1 m) → 뒤집은 것을 더함 (원본 지움 = 그 자리에서 뒤집기) */
-const mirAxis=(a,q)=>{const s=snapNode(a.a,pg(),SNAP/V.z)||a.a.map(v=>Math.round(v/4)*4),k=Math.abs(q[0]-s[0])>=Math.abs(q[1]-s[1])?1:0;return{k,c:s[k]};};
+const mirAxis=(a,q)=>{const s=snapNode(a.a,pg(),SNAP)||a.a.map(v=>Math.round(v/4)*4),k=Math.abs(q[0]-s[0])>=Math.abs(q[1]-s[1])?1:0;return{k,c:s[k]};};
 const mirCopy=ax=>grp.it.map(([kk,o])=>{const c=JSON.parse(JSON.stringify(o));flipIt(kk,c,ax.k,ax.c);return[kk,c];});
 function mirDraw(ax){const u=1/V.z;g.save();g.translate(V.ox,V.oy);g.scale(V.z,V.z);g.strokeStyle='#e8590c';g.lineWidth=2*u;g.setLineDash([10*u,6*u]);g.beginPath();
   if(ax.k){g.moveTo(-1e5,ax.c);g.lineTo(1e5,ax.c);}else{g.moveTo(ax.c,-1e5);g.lineTo(ax.c,1e5);}g.stroke();g.setLineDash([]);g.strokeStyle='rgba(232,89,12,.45)';g.lineCap='round';
@@ -487,14 +487,14 @@ function hitSel(q){const p=pg(),t=26/V.z,d=(x,y)=>Math.hypot(x-q[0],y-q[1]);let 
 function dragStart(h){const p=pg(),it=p[h.k][h.i],o={h,orig:JSON.parse(JSON.stringify(it)),moved:false};
   if(h.k==='cols'){o.node=[];p.hl.forEach(s=>s.pts.forEach(pt=>{if(Math.abs(pt[0]-it.x)<.5&&Math.abs(pt[1]-it.y)<.5)o.node.push(pt);}));}   /* 기둥에 붙은 선 끝도 같이 */
   return o;}
-function dragMove(o,dl){TRK=[];const p=pg(),it=p[o.h.k][o.h.i],O=o.orig,tol=SNAP/V.z;if(!it)return;
+function dragMove(o,dl){TRK=[];const p=pg(),it=p[o.h.k][o.h.i],O=o.orig,tol=SNAP;if(!it)return;
   const others={cols:p.cols.filter(c=>c!==it),hl:p.hl.filter(s=>s!==it),areas:p.areas.filter(a=>a!==it)},mv=q=>[q[0]+dl[0],q[1]+dl[1]];
   if(o.h.k==='cols'){const sub={cols:others.cols,hl:p.hl.filter(s=>!o.node.some(pt=>s.pts.includes(pt)))},q=colSnap(mv([O.x,O.y]),sub,others.cols,tol);
     it.x=r1(q[0]);it.y=r1(q[1]);o.node.forEach(pt=>{pt[0]=it.x;pt[1]=it.y;});}
   else if(o.h.k==='hl'&&o.h.part==='mid'){const[nx,ny,L]=arcN(it),h=Math.max(-L,Math.min(L,(O.h||0)+dl[0]*nx+dl[1]*ny));   /* ◇ 끌기 = 휘기 (거의 곧으면 다시 직선) */
-    if(Math.abs(h)<8/V.z)delete it.h;else it.h=gridSnap?Math.round(h/4)*4:r1(h);}
+    if(Math.abs(h)<8/V.z)delete it.h;else it.h=Math.round(h/4)*4;}
   else if(o.h.k==='hl'&&o.h.part!=='body'){const e=o.h.part,fix=it.pts[1-e];let q=mv(O.pts[e]);const n=snapNode(q,others,tol)||snapSegQ(q,others,tol*0.5)||snapSeg(q,others,tol*0.5,1);
-    if(n)q=n;else if(p.type==='plan'&&!it.h){const r=polar(fix,q,o);q=trackEnd(fix,q,r,tol*0.75)||r[0];}else q=gs(q);
+    if(n)q=n;else if(p.type==='plan'&&!it.h){const r=polar(fix,q,o);q=(r[1]||r[2])&&trackEnd(fix,q,r,tol*0.75)||r[0];}else q=gs(q);
     it.pts[e]=q.map(r1);}
   else if(o.h.k==='hl'){const a=mv(O.pts[0]),b=mv(O.pts[1]),na=snapNode(a,others,tol),nb=na?null:snapNode(b,others,tol),ga=gs(a);   /* 한쪽 끝이 기둥·선 끝에 닿으면 붙임 */
     const sh=na?[na[0]-a[0],na[1]-a[1]]:nb?[nb[0]-b[0],nb[1]-b[1]]:[ga[0]-a[0],ga[1]-a[1]];it.pts=[a,b].map(q=>[r1(q[0]+sh[0]),r1(q[1]+sh[1])]);}
@@ -669,7 +669,7 @@ cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerleave=e=>{trackHover(null);if(hov){hov=null;draw();}};
 /* S펜을 화면 가까이 대면(호버) 붙을 자리 미리 보여줌 */
 let hov=null;
-function hoverDraw(){if(!hov||['memo','photo','mark','bgadj'].includes(tool))return;const[q,kind]=snapPt(hov,pg(),SNAP/V.z),S=w=>[w[0]*V.z+V.ox,w[1]*V.z+V.oy],r=S(hov),s=S(q);
+function hoverDraw(){if(!hov||['memo','photo','mark','bgadj'].includes(tool))return;const[q,kind]=snapPt(hov,pg(),SNAP),S=w=>[w[0]*V.z+V.ox,w[1]*V.z+V.oy],r=S(hov),s=S(q);
   g.save();g.strokeStyle='rgba(29,39,51,.45)';g.lineWidth=1.5;g.beginPath();g.arc(r[0],r[1],7,0,7);g.stroke();
   g.strokeStyle=g.fillStyle='#1c7ed6';g.lineWidth=2.5;
   if(kind==='node'){g.strokeRect(s[0]-8,s[1]-8,16,16);}else if(kind==='seg'){g.beginPath();g.moveTo(s[0],s[1]-9);g.lineTo(s[0]+9,s[1]);g.lineTo(s[0],s[1]+9);g.lineTo(s[0]-9,s[1]);g.closePath();g.stroke();}
@@ -677,7 +677,7 @@ function hoverDraw(){if(!hov||['memo','photo','mark','bgadj'].includes(tool))ret
   if(kind==='seg'&&SEGI){const rs=S(SEGI.ref);g.setLineDash([5,4]);g.lineWidth=3;g.strokeStyle='rgba(28,126,214,.7)';g.beginPath();g.moveTo(...rs);g.lineTo(...s);g.stroke();g.setLineDash([]);lenLabel(segTxt(SEGI),...s);}   /* 기둥에서 ○ m */
   g.restore();
   /* 기둥 찍기: 들어갈 자리 미리 보기 + 가장 가까운 기둥에서 가로·세로 거리 (m) */
-  const p=pg();if(tool==='mem'&&lastKind[penColor.toLowerCase()]==='col'){const c=colSnap(hov,withBelow(p),null,SNAP/V.z),cs=S(c);g.save();g.strokeStyle=penColor;g.setLineDash([4,3]);g.lineWidth=2;g.strokeRect(cs[0]-11,cs[1]-11,22,22);g.restore();
+  const p=pg();if(tool==='mem'&&lastKind[penColor.toLowerCase()]==='col'){const c=colSnap(hov,withBelow(p),null,SNAP),cs=S(c);g.save();g.strokeStyle=penColor;g.setLineDash([4,3]);g.lineWidth=2;g.strokeRect(cs[0]-11,cs[1]-11,22,22);g.restore();
     const n=p.cols.reduce((b,o)=>!b||Math.hypot(o.x-c[0],o.y-c[1])<Math.hypot(b.x-c[0],b.y-c[1])?o:b,null);
     if(n&&(n.x!==c[0]||n.y!==c[1])){const dx=realLen(p,[n.x,0],[c[0],0])*Math.sign(c[0]-n.x),dy=realLen(p,[0,n.y],[0,c[1]])*Math.sign(c[1]-n.y),ns=S([n.x,n.y]);
       g.save();g.strokeStyle='rgba(28,126,214,.6)';g.setLineDash([5,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(...ns);g.lineTo(cs[0],ns[1]);g.lineTo(...cs);g.stroke();g.restore();
@@ -792,7 +792,7 @@ $('leg').onchange=e=>{const t=e.target,id=t.dataset.ls||t.dataset.lk||t.dataset.
 $('leg').onclick=e=>{const i=e.target.dataset&&e.target.dataset.le;if(i)penDlg(i);};
 $('bLeg').onclick=()=>{legOpen=!legOpen;ui();fit();};
 $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(b){processInk();tool=b.dataset.tool;if(tool!=='sel')sel=null;ui();}};
-$('bGrid').onclick=()=>{gridSnap=!gridSnap;try{localStorage.setItem('ds_field_grid',gridSnap?'1':'');}catch(e){}toast(gridSnap?'모눈 맞춤 켬 — 1칸 = 1 m, 0.1 m 단위로 붙음':'모눈 맞춤 끔');ui();};
+$('bGrid').onclick=()=>{gridSnap=!gridSnap;try{localStorage.setItem('ds_field_grid',gridSnap?'1':'');}catch(e){}toast(gridSnap?'모눈 진하게 — 1칸 = 1 m (점은 늘 0.1 m 단위)':'모눈 흐리게 (점은 늘 0.1 m 단위)');ui();};
 $('site').oninput=e=>{D.site=e.target.value;save();};
 $('bUndo').onclick=()=>doUndo();$('bRedo').onclick=()=>doUndo(false);$('bFit').onclick=fit;$('bPgSet').onclick=()=>pagesDlg();$('bMenu').onclick=()=>menuDlg();
 $('bUp').onclick=()=>addFloor(true);$('bDn').onclick=()=>addFloor(false);$('bAxis').onclick=()=>axisDlg();

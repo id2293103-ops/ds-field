@@ -61,6 +61,7 @@ dialog small{color:#5b6b80;font-size:12px}
   <button id="bGrid">▦ 모눈</button>
   <button id="bInst" style="display:none">📲 설치</button>
   <button id="bShare" class="on">📤 보내기</button>
+  <button id="bDsp" title="DS-PLAN 으로 보내기">📨 DS-PLAN</button>
   <button id="bDxf">📐 CAD</button>
   <button id="bPdf">📄 PDF</button>
   <button id="bDraft">📥 임시저장</button>
@@ -1061,7 +1062,7 @@ function shot(p,legend){const B=bounds(p);if(!B)return null;const pad=30,w=B[2]-
   const L=legend.length?legend.length*LH+12:0,c=document.createElement('canvas');c.width=Math.max(Math.ceil(w*s),L?380:0);c.height=Math.ceil(h*s)+L;
   const x2=c.getContext('2d');x2.fillStyle='#fff';x2.fillRect(0,0,c.width,c.height);
   x2.font='bold 15px sans-serif';x2.textBaseline='middle';legend.forEach(([col,t],i)=>{const yy=10+i*LH+LH/2;if(col){x2.fillStyle=col;x2.fillRect(10,yy-5,28,10);}x2.fillStyle='#1d2733';x2.fillText(t,col?46:10,yy);});
-  render(x2,p,s,-x*s,-y*s+L);return{img:c.toDataURL('image/jpeg',.8)};}
+  render(x2,p,s,-x*s,-y*s+L);return{img:c.toDataURL('image/jpeg',.8),s,x,y,ox:0,oy:L};}   /* DS-PLAN: 그림 px = (x - sh.x)*sh.s + sh.ox (범례 높이만큼 아래로) */
 const rotSpec=s=>{const m=String(s).match(/^\s*(\d+(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:\.\d+)?)\s*$/);return m?m[2]+'x'+m[1]:null;};
 /* PDF 쪽 그림 아래 범례: 쓴 색 · 부재명 일람 · 층·층고 */
 function pageLeg(p){const leg=D.pal.filter(k=>p.hl.some(s=>s.p===k.id)||p.cols.some(c=>c.p===k.id)).map(k=>[k.c,`${KIND[k.kind]}  ${k.spec||'(규격 없음)'}`]);if(p.type!=='plan')return leg;
@@ -1385,6 +1386,20 @@ let bkM=-1;async function autoBk(){if(!ready||MKV===bkM||!hasWork())return;if(!D
   try{const L=(await idbGetK('autos'))||[],k=L.length<4?['a0','a1','a2','a3'].find(k=>!L.some(x=>x.k===k)):L.shift().k;await idbPut(k,D);L.push({k,id:D.id,name:D.site||'(현장명 없음)',date:D.date,t:Date.now()});await idbPut('autos',L);}catch(e){}}
 setInterval(autoBk,3e5);
 $('bDraft').onclick=()=>draftSave().catch(()=>{});
+/* 📨 DS-PLAN 으로 보내기: DS-PLAN 이 여는 DS-FIELD-1 (층마다 펼친 쪽 · 돌린 기둥 = 규격 가로세로 바꾼 ~r 색 · 바깥 치수 · 쪽 그림 · 사진) → 공유 창 → 드라이브 「DS-PLAN 받은함」 */
+function dsplanOut(){let pn=Math.max(0,...D.pages.flatMap(x=>x.photos.map(q=>q.no)))+1;const pal=D.pal.map(k=>({id:k.id,kind:k.kind,spec:k.spec,c:k.c})),pages=[],shots=[],imgs={},hOf=n=>(D.floors.find(f=>f.n===n)||{}).h||'';
+  D.pages.forEach(p0=>{const p=JSON.parse(JSON.stringify(p0));p.dims.forEach(d=>{delete d.ink;delete d.est;});p.dims=p.dims.concat(autoDims(p0).map(d=>{delete d.auto;return d;}));p.hl.forEach(h=>delete h.L);delete p.bg;
+    p.cols=p.cols.map(c=>{if(!c.r)return c;const k=pal.find(q=>q.id===c.p),rs=k&&rotSpec(k.spec);if(!rs)return c;const id=c.p+'~r';
+      if(!pal.some(q=>q.id===id))pal.push({id,kind:'col',spec:rs,c:k.c});return Object.assign({},c,{p:id});});
+    if(p.type!=='plan'){delete p.fl;if(p.type==='memo'){p.hl=[];p.cols=[];p.dims=[];p.areas=[];}pages.push(p);shots.push(shot(p0,pageLeg(p0)));return;}
+    const fl=pageFl(p0),names=fl.length?fl:[p0.name||'1F'];p.photos.forEach(q=>{if(D.imgs[q.no])imgs[q.no]=D.imgs[q.no];});p.marks.forEach(m=>{if(m.ph&&D.imgs[m.ph]){const no=pn++;p.photos.push({x:m.x,y:m.y,no,mk:mkLabel(m)});imgs[no]=D.imgs[m.ph];}delete m.ph;});
+    delete p.fl;pages.push(Object.assign(p,{name:names[0],h:hOf(names[0]),slab:D.slab||'',memo:p0.name||''}));shots.push(shot(p0,pageLeg(p0)));
+    names.slice(1).forEach(n=>{pages.push({type:'plan',name:n,h:hOf(n),slab:'',same:names[0],hl:[],cols:[],dims:[]});shots.push(null);});});
+  return{fmt:'DS-FIELD-1',app:'DS현장야장',site:D.site,date:D.date,pal,pages,shots,_imgs:imgs};}
+$('bDsp').onclick=async()=>{if(edAt)commitEd(false);if(!hasWork())return toast('그린 것이 없습니다');const w=checkOut();if(w.length&&!confirm('확인할 것:\n · '+w.join('\n · ')+'\n\n그래도 DS-PLAN 으로 보낼까요?'))return;
+  const z=n=>String(n).padStart(2,'0'),t=new Date(),name=`${(D.site||'현장').replace(/[\\/:*?"<>|]/g,'_')}_${t.getFullYear()}${z(t.getMonth()+1)}${z(t.getDate())}_${z(t.getHours())}${z(t.getMinutes())}.dsplan.txt`,f=new File([JSON.stringify(dsplanOut())],name,{type:'text/plain'});   /* .txt = 안드로이드 공유가 .json 을 못 보내는 경우 때문 (내용은 JSON) */
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'DS-PLAN 으로 보내기'});return toast('보냈습니다 — 드라이브 「DS-PLAN 받은함」에 넣었으면 사무실 DS-PLAN 을 열 때 불러옵니다');}catch(e){if(e.name==='AbortError')return;}}
+  saveBlob(f,name);toast('바로 보내지 못해 다운로드 폴더에 저장했습니다 — 드라이브 「DS-PLAN 받은함」에 올려 주세요');};
 
 addEventListener('resize',resize);addEventListener('orientationchange',resize);if(screen.orientation)screen.orientation.addEventListener('change',resize);
 /* 홈 화면 앱(PWA): https 주소로 열었을 때만 — 오프라인 실행, 자동보관이 지워지지 않게 */

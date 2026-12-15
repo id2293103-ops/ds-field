@@ -153,8 +153,12 @@ addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(g&
 /* 🔒 화면 방향 잠금 (설치한 앱이면 됨) → 안드로이드가 화면을 안 돌림 = 돌아가는 애니메이션 없음, 그림은 가만히
    대신 기울기(중력 쪽)로 보는 사람 위쪽을 알아 메뉴(#ui)만 돌리고, 부재명·길이 글자는 그쪽으로 살짝 돎 · 그림 칸은 메뉴 줄이 간 쪽만 비움
    잠금이 안 되는 곳(브라우저 탭 등) = 전처럼 화면이 돌고 그림을 반대로 돌림 · 평평하게 눕히면(기울기 약함) 안 바뀜 · 0.25 초 넘게 그 쪽이어야 바뀜 */
-let UIR=0,uiDeg=0,uiCss=0,lockA=null,lockT=null,lockN=0,qC=null,qT=0,upTok=0;
-function lockScr(){const o=screen.orientation;if(!grav||!o||!o.lock||lockA==null&&lockN>3)return;lockN++;o.lock(lockT||o.type).then(()=>{if(lockA==null){lockA=o.angle;lockT=o.type;}},()=>{});}
+let UIR=0,uiDeg=0,uiCss=0,lockA=null,lockT=null,lockN=0,lockE='',fsTry=0,qC=null,qT=0,upTok=0;
+const lockNote=s=>{if(lockNote.d)return;lockNote.d=1;toast(s);clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.display='none',7000);};   /* 잠금 결과 한 번만 (탭에서 확인되면 뺌) */
+function lockScr(){const o=screen.orientation;if(!grav||!o||!o.lock||lockA==null&&lockN>3)return;lockN++;
+  o.lock(lockT||o.type).then(()=>{lockE='';if(lockA==null){lockA=o.angle;lockT=o.type;lockNote('🔒 화면 방향 잠금 됨'+(fsTry?' (전체 화면)':''));}},
+    e=>{lockE=e.name;if(e.name!=='SecurityError'||document.fullscreenElement)lockNote(`🔒 화면 잠금 안 됨 — ${e.name}: ${e.message}`);});}   /* SecurityError = 전체 화면이어야 함 → 다음 톡에 전체 화면으로 */
+setTimeout(()=>{if(!grav&&navigator.maxTouchPoints>0&&screen.orientation&&screen.orientation.lock)lockNote('🔒 기울기 센서가 안 들어와 화면을 못 잠급니다');},6000);
 function upTick(){const[x,y]=grav;if(Math.hypot(x,y)<5)return;const an=Math.atan2(x,y)*180/Math.PI,q=(Math.round(an/90)*90+360)%360;if(Math.abs((an-q+540)%360-180)>30)return;
   const w=((q-scrA())%360+360)%360;   /* 잠겨 있으면 scrA = 잠근 각 · 잠금이 풀려 화면이 돌면 그만큼 덜 돌림 */if(w===uiDeg){qC=null;return;}if(qC!==w){qC=w;qT=Date.now();}else if(Date.now()-qT>250)setUp(w);}
 function uiBox(){const W=innerWidth,H=innerHeight,s=uiDeg%180,u=$('ui').style;u.width=(s?H:W)+'px';u.height=(s?W:H)+'px';u.left=(s?(W-H)/2:0)+'px';u.top=(s?(H-W)/2:0)+'px';}
@@ -165,7 +169,11 @@ function setUp(w){const c0=cv.getBoundingClientRect(),u=$('ui').style;uiCss+=((w
   const a=UIR,b=a+nrmA(w*Math.PI/180-a),t0=performance.now(),tk=++upTok,end=()=>{if(tk!==upTok)return;upTok++;UIR=nrmA(w*Math.PI/180);draw();
     if(!w){u.transition='none';u.transform=u.width=u.height=u.left=u.top='';uiCss=0;void $('ui').offsetWidth;u.transition='';}};   /* 바로 서면 처음 모습 그대로 */
   (function f(t){if(tk!==upTok)return;const k=Math.min(1,(t-t0)/350);if(k>=1)return end();UIR=a+(b-a)*k*(2-k);draw();requestAnimationFrame(f);})(t0);setTimeout(end,420);}   /* 글자는 0.35 초 동안 살짝 돎 (화면이 멈춰도 끝은 맞춤) */
-addEventListener('pointerdown',()=>{if(lockA==null)lockScr();});   /* 기울기가 처음 들어올 때 잠금 · 손이 닿아야 잠기는 곳이면 톡에 (4 번까지) · 센서 없으면 안 잠금 = 전처럼 */
+/* 기울기가 처음 들어올 때 잠금 · 손이 닿아야 잠기는 곳이면 톡(펜·손가락은 뗄 때가 '손이 닿음')에 · 전체 화면이어야 하면 톡에 전체 화면 → 잠금 · 센서 없으면 안 잠금 = 전처럼 */
+addEventListener('pointerup',()=>{if(lockA!=null||!grav)return;const d=document.documentElement;
+  if(lockE==='SecurityError'&&!document.fullscreenElement&&!fsTry&&d.requestFullscreen){fsTry=1;d.requestFullscreen({navigationUI:'hide'}).then(()=>{lockN=0;lockScr();},e=>lockNote('🔒 전체 화면이 안 돼 화면을 못 잠급니다 — '+e.name));}
+  else lockScr();});
+document.addEventListener('fullscreenchange',()=>{if(document.fullscreenElement||!fsTry)return;fsTry=0;lockN=0;if(lockA!=null){lockA=null;if(uiDeg)setUp(0);}});   /* 전체 화면을 빠져나가면 잠금도 풀림 → 메뉴 바로, 다음 톡에 다시 */
 function turnView(d,c){d=((d%360)+540)%360-180;if(!d)return;reC=[c,Date.now()];V.r=nrmA(V.r-d*Math.PI/180);gq=gravQ();}
 function resize(){const a=scrA(),pt=innerHeight>innerWidth,T=cv.offsetTop,c=fc||toW(cW/2,(cH-T)/2);   /* c = 돌기 전 화면 한가운데의 그림 점 */
   if(a!==scrA0){clearTimeout(flip);flip=0;fc=null;apiOK=1;turnView(a-scrA0,c);scrA0=a;}

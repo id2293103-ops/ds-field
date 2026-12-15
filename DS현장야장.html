@@ -138,11 +138,21 @@ const toW=(x,y)=>{const c=Math.cos(V.r),s=Math.sin(V.r),X=x-V.ox,Y=y-V.oy;return
 const w2s=w=>{const c=Math.cos(V.r),s=Math.sin(V.r);return[V.ox+V.z*(w[0]*c-w[1]*s),V.oy+V.z*(w[0]*s+w[1]*c)];};
 const vT=c=>{c.translate(V.ox,V.oy);if(V.r)c.rotate(V.r);c.scale(V.z,V.z);};
 function rotBy(da,m){const c=Math.cos(da),s=Math.sin(da),X=V.ox-m[0],Y=V.oy-m[1];V.ox=m[0]+X*c-Y*s;V.oy=m[1]+X*s+Y*c;V.r=nrmA(V.r+da);}   /* 화면 점 m 을 축으로 돌림 */
-/* 태블릿을 돌려 쥐면 화면(메뉴·글자)은 돌고 그림은 반대로 돌려 태블릿에 붙어 있게 · scrA = 화면이 돈 각 (안드로이드: 기기를 반시계로 돌리면 +90) */
-const scrA=()=>(screen.orientation&&screen.orientation.angle)||0;let scrA0=scrA(),cW=0,cH=0,reC=null;
-function turnView(d){reC=[toW(cW/2,cH/2),Date.now()];V.r=nrmA(V.r-d*Math.PI/180);}   /* 가운데 점은 그 자리 (resize 에서 맞춤) */
-function resize(){const a=scrA();if(a!==scrA0){turnView(a-scrA0);scrA0=a;}dpr=devicePixelRatio||1;cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr;
-  const W=cv.clientWidth,H=cv.clientHeight;if(reC&&Date.now()-reC[1]<1500){const s=w2s(reC[0]);V.ox+=W/2-s[0];V.oy+=H/2-s[1];}cW=W;cH=H;
+/* 태블릿을 돌려 쥐면 화면(메뉴·글자)은 돌고 그림은 반대로 돌려 태블릿에 붙어 있게
+   돈 각 = screen.orientation.angle (없으면 window.orientation) — 안드로이드: 기기를 반시계로 돌리면 +90
+   그 값이 안 바뀌는 기기: 화면이 가로↔세로로 바뀌면 0.6 초 뒤 다시 보고, 그래도 그대로면 기울기 센서(중력 쪽)로 돈 쪽을 정함
+   돌 때마다 알림 (어느 값으로 읽었는지) · 화면 한가운데 점 = 태블릿의 같은 자리에 그대로 */
+const scrA=()=>{const o=screen.orientation;return o&&typeof o.angle==='number'?o.angle:typeof orientation==='number'?(orientation+360)%360:0;};
+let scrA0=scrA(),cW=0,cH=0,reC=null,port=innerHeight>innerWidth,flip=0,fc=null,apiOK=0,grav=null,gq=null;
+const gravQ=()=>grav&&Math.hypot(grav[0],grav[1])>4?(Math.round(Math.atan2(grav[0],grav[1])/(Math.PI/2))*90+360)%360:null;   /* 기기의 위쪽 = 0·90·180·270 (반시계로 돌리면 +90) */
+addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(g&&g.x!=null){grav=[g.x,g.y];if(gq==null)gq=gravQ();}});
+function turnView(d,c,how){d=((d%360)+540)%360-180;if(!d)return;reC=[c,Date.now()];V.r=nrmA(V.r-d*Math.PI/180);gq=gravQ();toast(`태블릿 돌림 → 그림은 그대로, 메뉴만 돎 (${how})`);}
+function resize(){const a=scrA(),pt=innerHeight>innerWidth,T=cv.offsetTop,c=fc||toW(cW/2,(cH-T)/2);   /* c = 돌기 전 화면 한가운데의 그림 점 */
+  if(a!==scrA0){clearTimeout(flip);flip=0;fc=null;apiOK=1;turnView(a-scrA0,c,`화면 ${scrA0}°→${a}°`);scrA0=a;}
+  else if(pt!==port&&!apiOK&&grav){fc=c;clearTimeout(flip);flip=setTimeout(()=>{flip=0;if(scrA()!==scrA0)return resize();const q=gravQ();fc=null;
+    if(q!=null&&gq!=null&&(q-gq+360)%180){turnView(q-gq,c,'기울기 센서');resize();}else toast(`화면이 돈 쪽을 못 읽었습니다 — ↻ 회전으로 맞춰 주세요 (화면 ${scrA0}°)`);},600);}
+  port=pt;dpr=devicePixelRatio||1;cv.width=cv.clientWidth*dpr;cv.height=cv.clientHeight*dpr;
+  const W=cv.clientWidth,H=cv.clientHeight;if(reC&&Date.now()-reC[1]<1500){const s=w2s(reC[0]);V.ox+=W/2-s[0];V.oy+=(H-T)/2-s[1];}cW=W;cH=H;
   if(!resize.w&&W){resize.w=1;return fit();}draw();}   /* 숨은 채 열렸으면 처음 보일 때 맞춤 */
 /* 그림을 돌려도 글자는 읽히게 (글자 자리점을 축으로 — 자리는 render 가 화면 쪽으로 잡음): 가로로 쓴 글자(부재명·치수·기둥명) = 화면에 바로 · 부재와 나란한 글자(부재 길이) = 거꾸로만 안 되게 */
 const upFn=f=>function(t,x,y,w){const m=this.getTransform(),a=Math.atan2(m.b,m.a),ca=Math.cos(a);let d=0;
@@ -1325,7 +1335,7 @@ async function draftDlg(){const L=((await idbGetK('drafts'))||[]).sort((a,b)=>b.
       if(x){const it=L.find(q=>q.id===x.dataset.dd);if(!it||!confirm(`「${it.name}」 임시저장을 지울까요?`))return;await idbPut('d:'+it.id);await idbPut('drafts',L.filter(q=>q!==it));draftDlg();}};});}
 $('bDraft').onclick=()=>draftSave().catch(()=>{});
 
-addEventListener('resize',resize);if(screen.orientation)screen.orientation.addEventListener('change',resize);
+addEventListener('resize',resize);addEventListener('orientationchange',resize);if(screen.orientation)screen.orientation.addEventListener('change',resize);
 /* 홈 화면 앱(PWA): https 주소로 열었을 때만 — 오프라인 실행, 자동보관이 지워지지 않게 */
 if('serviceWorker'in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});

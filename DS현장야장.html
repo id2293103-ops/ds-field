@@ -1398,7 +1398,7 @@ function dsplanOut(){let pn=Math.max(0,...D.pages.flatMap(x=>x.photos.map(q=>q.n
   return{fmt:'DS-FIELD-1',app:'DS현장야장',site:D.site,date:D.date,pal,pages,shots,_imgs:imgs};}
 $('bDsp').onclick=async()=>{if(edAt)commitEd(false);if(!hasWork())return toast('그린 것이 없습니다');const w=checkOut();if(w.length&&!confirm('확인할 것:\n · '+w.join('\n · ')+'\n\n그래도 DS-PLAN 으로 보낼까요?'))return;
   const z=n=>String(n).padStart(2,'0'),t=new Date(),name=`${(D.site||'현장').replace(/[\\/:*?"<>|]/g,'_')}_${t.getFullYear()}${z(t.getMonth()+1)}${z(t.getDate())}_${z(t.getHours())}${z(t.getMinutes())}.dsplan.txt`,f=new File([JSON.stringify(dsplanOut())],name,{type:'text/plain'});   /* .txt = 안드로이드 공유가 .json 을 못 보내는 경우 때문 (내용은 JSON) */
-  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'DS-PLAN 으로 보내기'});return toast('보냈습니다 — 드라이브 「DS-PLAN 받은함」에 넣었으면 사무실 DS-PLAN 을 열 때 불러옵니다');}catch(e){if(e.name==='AbortError')return;}}
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:name});   /* title = 파일 이름 (드라이브는 title 을 파일 이름으로 씀 — 📤 보내기와 같게) */return toast('보냈습니다 — 드라이브 「DS-PLAN 받은함」에 넣었으면 사무실 DS-PLAN 을 열 때 불러옵니다');}catch(e){if(e.name==='AbortError')return;}}
   saveBlob(f,name);toast('바로 보내지 못해 다운로드 폴더에 저장했습니다 — 드라이브 「DS-PLAN 받은함」에 올려 주세요');};
 
 addEventListener('resize',resize);addEventListener('orientationchange',resize);if(screen.orientation)screen.orientation.addEventListener('change',resize);

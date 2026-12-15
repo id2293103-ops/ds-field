@@ -122,7 +122,9 @@ let _db;const db=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('d
 const idbPut=(k,v)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('k','readwrite'),o=t.objectStore('k');if(v===undefined)o.delete(k);else o.put(v,k);t.oncomplete=res;t.onerror=t.onabort=()=>rej(t.error);}));   /* v 없으면 지움 */
 const idbGetK=k=>db().then(d=>new Promise((res,rej)=>{const r=d.transaction('k').objectStore('k').get(k);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}));
 const idbSet=v=>idbPut('doc',v),idbGet=()=>idbGetK('doc');
-let svT;function save(){MKV++;clearTimeout(svT);svT=setTimeout(()=>idbSet(D).catch(e=>toast('자동저장 실패 — 바로 💾 저장 하세요: '+e)),400);}
+let svT,svM=-1,ready=0;function save(){MKV++;clearTimeout(svT);svT=setTimeout(saveNow,400);}
+function saveNow(){clearTimeout(svT);if(!ready)return;svM=MKV;return idbSet(D).catch(e=>toast('자동저장 실패 — 바로 💾 저장 하세요: '+e));}   /* ready = 지난 그림을 다 읽은 뒤 (그 전에 쓰면 빈 그림으로 덮음) */
+const flush=()=>{if(MKV!==svM)saveNow();};addEventListener('pagehide',flush);setInterval(flush,6e4);   /* 앱이 뒤로 가거나 닫힐 때·1분마다: 아직 안 쓴 것 바로 저장 */
 const snapState=()=>JSON.stringify({P,pages:D.pages,pal:D.pal,floors:D.floors,slab:D.slab});
 function mod(){MKV++;undo.push(snapState());if(undo.length>100)undo.shift();redo=[];}
 /* ↩ 되돌리기 / ↪ 다시 하기 (되돌린 것 다시) */
@@ -1366,15 +1368,22 @@ const hasWork=()=>D.pages.some(p=>p.cols.length||p.hl.length||p.pen.length||p.ma
 async function draftSave(quiet){if(!D.id)D.id='s'+Date.now().toString(36);const e={id:D.id,name:D.site||'(현장명 없음)',date:D.date,t:Date.now()};
   try{await idbPut('d:'+D.id,D);const L=((await idbGetK('drafts'))||[]).filter(x=>x.id!==D.id);L.push(e);await idbPut('drafts',L);save();if(!quiet)toast(`📥 임시저장 — ${e.name} · ☰ → 🗂 임시저장 목록에서 다시 엶`);}
   catch(err){toast('임시저장 실패 — 💾 저장으로 파일을 받아 두세요: '+err);throw err;}}
-async function draftDlg(){const L=((await idbGetK('drafts'))||[]).sort((a,b)=>b.t-a.t),tm=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+async function draftDlg(){const L=((await idbGetK('drafts'))||[]).sort((a,b)=>b.t-a.t),A=((await idbGetK('autos'))||[]).sort((a,b)=>b.t-a.t),tm=t=>new Date(t).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
   openDlg(`<h3>🗂 임시저장 목록</h3>${L.length?L.map(x=>`<div class="row" style="justify-content:flex-start;align-items:center"><div style="flex:1;font-size:14px"><b>${esc(x.name)}</b><br><small>${esc(x.date)} · ${tm(x.t)} 저장${x.id===D.id?' · 지금 그리는 것':''}</small></div><button data-do="${esc(x.id)}" class="on">열기</button><button data-dd="${esc(x.id)}">지우기</button></div>`).join('')
-    :'<small>아직 없습니다 — 위의 📥 임시저장을 누르면 여기에 쌓입니다</small>'}<div class="row"><button id="drX">닫기</button></div>`,m=>{
+    :'<small>아직 없습니다 — 위의 📥 임시저장을 누르면 여기에 쌓입니다</small>'}${A.length?'<h4 style="margin:14px 0 4px">자동 백업 <small>(5분마다 · 최근 4개)</small></h4>'+A.map(x=>`<div class="row" style="justify-content:flex-start;align-items:center"><div style="flex:1;font-size:14px"><b>${esc(x.name)}</b><br><small>${tm(x.t)} 자동 백업</small></div><button data-ao="${esc(x.k)}">되돌리기</button></div>`).join(''):''}<div class="row"><button id="drX">닫기</button></div>`,m=>{
     m.querySelector('#drX').onclick=()=>dlg.close();
-    m.onclick=async e=>{const o=e.target.closest('[data-do]'),x=e.target.closest('[data-dd]');
+    m.onclick=async e=>{const o=e.target.closest('[data-do]'),x=e.target.closest('[data-dd]'),a=e.target.closest('[data-ao]');
+      if(a){const it=A.find(q=>q.k===a.dataset.ao),doc=it&&await idbGetK(it.k);if(!doc)return toast('없어진 자동 백업입니다');const same=doc.id===D.id;   /* 같은 현장 = ↩ 로 되돌릴 수 있게 / 다른 현장 = 지금 것은 제 칸에 */
+        if(!confirm(`${tm(it.t)} 자동 백업으로 되돌릴까요?\n지금 그림은 ${same?'↩ 되돌리기로 다시 돌아옵니다':'📥 임시저장 목록에 넣어 둡니다'}`))return;
+        if(same)mod();else{if(hasWork())await draftSave(1);undo=[];redo=[];}D=migrate(doc);P=same?Math.min(P,D.pages.length-1):0;if(!D.pal.some(k=>k.id===penId))penId=D.pal[0].id;trk=[];sel=null;dlg.close();save();ui();if(!same)fit();toast(`${tm(it.t)} 자동 백업으로 되돌렸습니다`);return;}
       if(o){const id=o.dataset.do,doc=await idbGetK('d:'+id);if(!doc)return toast('없어진 임시저장입니다');
         if(id===D.id){if(!confirm('임시저장했던 때로 되돌릴까요? (그 뒤에 그린 것은 없어짐)'))return;}else if(hasWork())await draftSave(1);   /* 지금 것은 제 칸에 먼저 넣어 둠 */
         D=migrate(doc);P=0;penId=D.pal[0].id;undo=[];redo=[];trk=[];sel=null;dlg.close();save();ui();fit();toast(`열었습니다 — ${D.site||'(현장명 없음)'}`);}
       if(x){const it=L.find(q=>q.id===x.dataset.dd);if(!it||!confirm(`「${it.name}」 임시저장을 지울까요?`))return;await idbPut('d:'+it.id);await idbPut('drafts',L.filter(q=>q!==it));draftDlg();}};});}
+/* 자동 백업: 5분마다 (바뀌었을 때만) 따로 한 벌 — 최근 4개, 🗂 임시저장 목록 아래에서 되돌리기 (사진도 같이 들어감) */
+let bkM=-1;async function autoBk(){if(!ready||MKV===bkM||!hasWork())return;if(!D.id){D.id='s'+Date.now().toString(36);save();}bkM=MKV;
+  try{const L=(await idbGetK('autos'))||[],k=L.length<4?['a0','a1','a2','a3'].find(k=>!L.some(x=>x.k===k)):L.shift().k;await idbPut(k,D);L.push({k,id:D.id,name:D.site||'(현장명 없음)',date:D.date,t:Date.now()});await idbPut('autos',L);}catch(e){}}
+setInterval(autoBk,3e5);
 $('bDraft').onclick=()=>draftSave().catch(()=>{});
 
 addEventListener('resize',resize);addEventListener('orientationchange',resize);if(screen.orientation)screen.orientation.addEventListener('change',resize);
@@ -1387,9 +1396,11 @@ async function checkUpdate(){if(!/^https?:/.test(location.protocol)||$('bUpd'))r
   try{const t=(await (await fetch(location.pathname,{cache:'no-store'})).text()).replace(/\r\n/g,'\n'),s=t.slice(t.indexOf('<script>')+8,t.lastIndexOf('<\/script>'));   /* <\/ = html 안에서 스크립트가 끊기지 않게 */
     if(s.length>1000&&!$('bUpd')&&s!==MYSRC){const b=document.createElement('button');b.id='bUpd';b.className='on';b.textContent='⟳ 새 판 적용';
       b.onclick=async()=>{try{await idbSet(D);}catch(e){}location.reload();};$('top').insertBefore(b,$('site'));$('top').scrollLeft=0;toast('새 판이 나왔습니다 — 위의 [⟳ 새 판 적용]을 누르세요');}}catch(e){}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hidAt=Date.now();else{lockScr();if(Date.now()-hidAt>12e4)checkUpdate();}});   /* 2분 넘게 나갔다 올 때만 (내려받기·보내기·사진 찍기로 잠깐 나간 건 빼고) */setInterval(checkUpdate,36e5);setTimeout(checkUpdate,8000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hidAt=Date.now();flush();}else{lockScr();if(Date.now()-hidAt>12e4)checkUpdate();}});   /* 2분 넘게 나갔다 올 때만 (내려받기·보내기·사진 찍기로 잠깐 나간 건 빼고) */setInterval(checkUpdate,36e5);setTimeout(checkUpdate,8000);
 let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('bInst').style.display='';});
 $('bInst').onclick=()=>{if(!instEv)return;instEv.prompt();instEv.userChoice.finally(()=>{instEv=null;$('bInst').style.display='none';});};
-idbGet().then(d=>{if(d&&d.pages&&d.pages.length)D=migrate(d);}).catch(()=>{}).finally(()=>{penId=D.pal[0].id;resize();ui();fit();});
+idbGet().then(async d=>{if(!(d&&d.pages&&d.pages.length))return;try{D=migrate(d);}catch(e){   /* 못 연 그림 = 다음 저장에 덮이지 않게 임시저장 목록에 그대로 보관 */
+  const id='x'+Date.now().toString(36);await idbPut('d:'+id,d);await idbPut('drafts',((await idbGetK('drafts'))||[]).concat({id,name:'⚠ 못 연 그림 — '+(d.site||'(현장명 없음)'),date:d.date||'',t:Date.now()}));toast('지난 그림을 못 열었습니다 — 🗂 임시저장 목록에 그대로 보관했습니다 (지우지 마세요)');}})
+  .catch(()=>{}).finally(()=>{ready=1;bkM=MKV;penId=D.pal[0].id;resize();ui();fit();});
 </script>
 </body></html>

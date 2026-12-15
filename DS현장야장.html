@@ -26,7 +26,7 @@ button.pen.on{background:#eef2f7;color:#1d2733;border:3px solid #2a4b9d}
 input,select{font:inherit;font-size:15px;height:40px;border:1px solid #c3cedb;border-radius:8px;padding:0 8px;background:#fff;color:#1d2733}
 #cv{position:fixed;left:0;right:0;top:196px;bottom:0;width:100%;height:calc(100% - 196px);touch-action:none;background:#fff}
 #ed{position:fixed;display:none;width:96px;height:42px;font-size:19px;text-align:center;z-index:9;border:2px solid #2a4b9d}
-#ur,#bRot{position:fixed;top:204px;z-index:6}#ur{left:8px;display:flex;gap:6px}#bRot{right:8px}#ur button,#bRot{box-shadow:0 2px 8px rgba(0,0,0,.2)}   /* 되돌리기·다시 = 부재 버튼 밑 · 회전 = 오른쪽 위 */
+#ur,#tr{position:fixed;top:204px;z-index:6;display:flex;gap:6px}#ur{left:8px}#tr{right:8px}#ur button,#tr button{box-shadow:0 2px 8px rgba(0,0,0,.2)}   /* 되돌리기·다시 = 부재 버튼 밑 · 기준·회전 = 오른쪽 위 */
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1d2733;color:#fff;padding:9px 18px;border-radius:20px;font-size:14px;display:none;z-index:10;max-width:90%}
 dialog{margin:auto;border:0;border-radius:14px;padding:18px;width:min(400px,94vw);max-height:90vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.25)}
 dialog::backdrop{background:rgba(20,30,45,.35)}
@@ -40,7 +40,7 @@ dialog small{color:#5b6b80;font-size:12px}
 .chk input{width:auto;height:auto}
 #edx{position:fixed;display:none;gap:4px;z-index:9}
 #edx button{height:38px;min-width:46px;padding:0 8px;background:#eef2f7;font-weight:700}
-#selbar{position:fixed;top:202px;right:104px;display:none;flex-wrap:wrap;align-items:center;gap:6px;z-index:6;background:#fff;border:2px solid #1c7ed6;border-radius:10px;padding:4px 6px 4px 10px;font-size:13.5px;max-width:calc(100% - 300px)}
+#selbar{position:fixed;top:256px;right:10px;display:none;flex-wrap:wrap;align-items:center;gap:6px;z-index:6;background:#fff;border:2px solid #1c7ed6;border-radius:10px;padding:4px 6px 4px 10px;font-size:13.5px;max-width:calc(100% - 20px)}
 #selbar button{height:38px}
 </style></head><body>
 <div id="top" class="bar">
@@ -64,7 +64,7 @@ dialog small{color:#5b6b80;font-size:12px}
 </div>
 <div id="cbar" class="bar"><div class="crow"><button id="bLeg">📋 범례</button><div class="sep"></div><div id="sws" style="display:flex;gap:6px"></div><input id="cCustom" type="color" title="다른 색" style="width:42px;height:38px;padding:2px;flex:none"></div><div class="crow"><div id="cur" style="display:flex;gap:4px;align-items:center;white-space:nowrap;font-size:13px"></div></div><div class="crow"><div id="tools" style="display:flex;gap:4px"></div><div class="sep"></div><button id="bFit">⤢ 맞춤</button><button id="b3d">🧊 3D</button></div></div>
 <canvas id="cv"></canvas><div id="leg"></div>
-<div id="ur"><button id="bUndo">↩ 되돌리기</button><button id="bRedo">↪ 다시</button></div><button id="bRot">↻ 회전</button>
+<div id="ur"><button id="bUndo">↩ 되돌리기</button><button id="bRedo">↪ 다시</button></div><div id="tr"><button id="bUa">⟂ 기준</button><button id="bRot">↻ 회전</button></div>
 <input id="ed" inputmode="decimal" autocomplete="off"><div id="edx"></div><div id="selbar"></div>
 <input type="file" id="fOpen" accept=".json,application/json" style="display:none">
 <input type="file" id="fBg" accept="image/*" style="display:none">
@@ -332,7 +332,11 @@ const ORTHO=Math.tan(5*Math.PI/180),nearAxis=(a,b)=>Math.abs(a)<Math.max(Math.ab
 function qLen(R,st){const old=st&&st.Lq;if(old!=null&&Math.abs(R-old)<2+Math.min(3/V.z,2))return old;const v=Math.round(R/4)*4;if(st)st.Lq=v;return v;}
 /* 펜 뗄 때 흔들림: 떼기 직전 0.08초 동안 8 px 안에서만 움직였으면 그 움직임은 버림 (그 전에 보이던 길이 그대로) */
 function liftTrim(a,t){const h=(a.hs||[]).filter(x=>x[0]<=t-80).pop();if(!h)return a.pts;const n=h[1],e=a.pts[n-1];return a.pts.slice(n).every(q=>Math.hypot(q[0]-e[0],q[1]-e[1])*V.z<8)?a.pts.slice(0,n):a.pts;}
-function polar(a,b,st){const dx=b[0]-a[0],dy=b[1]-a[1],hor=nearAxis(dy,dx),ver=!hor&&nearAxis(dx,dy),L=qLen(hor?Math.abs(dx):ver?Math.abs(dy):Math.hypot(dx,dy),st);   /* 가로·세로는 펜 뗀 자리의 x(y) 그대로 0.1 m 로 */
+/* ⟂ 기준 = 고른 부재 방향 (UA, 가로에서 ±45° 안) — 그 방향·직각(5° 안)으로 먼저 곧게 펴고, 아니면 가로·세로 · 4번째 값 = '∥'/'⟂' */
+let UA=0,uaPick=0;
+function polar(a,b,st){const dx=b[0]-a[0],dy=b[1]-a[1];if(UA){const c=Math.cos(UA),s=Math.sin(UA),u=dx*c+dy*s,w=dy*c-dx*s,pa=nearAxis(w,u);
+    if(pa||nearAxis(u,w)){const L=qLen(Math.abs(pa?u:w),st),U=pa?Math.sign(u)*L:0,Wv=pa?0:Math.sign(w)*L;return[[a[0]+U*c-Wv*s,a[1]+U*s+Wv*c],false,false,pa?'∥':'⟂'];}}
+  const hor=nearAxis(dy,dx),ver=!hor&&nearAxis(dx,dy),L=qLen(hor?Math.abs(dx):ver?Math.abs(dy):Math.hypot(dx,dy),st);   /* 가로·세로는 펜 뗀 자리의 x(y) 그대로 0.1 m 로 */
   if(hor)return[[a[0]+Math.sign(dx)*L,a[1]],true,false];if(ver)return[[a[0],a[1]+Math.sign(dy)*L],false,true];
   const an=Math.atan2(dy,dx);return[[a[0]+L*Math.cos(an),a[1]+L*Math.sin(an)],false,false];}
 /* 한 획 → 꺾인 곳마다 직선 (가로/세로는 곧게, 끝은 기둥·선 끝에 붙임) — 그리는 중 미리보기에도 씀 */
@@ -346,17 +350,19 @@ function snapSegQ(q,p,tol){let bt=null,bd=tol;p.hl.forEach(s=>{if(s.h)return;con
   const rp=along(ref),st=0.1*GRID,np=rp+Math.round((pos-rp)/st)*st;if(np<=0.5||np>=L-0.5)return null;
   SEGI={ref:[ref[0],ref[1]],m:Math.abs(np-rp)/GRID,col:p.cols.some(k=>Math.hypot(k.x-ref[0],k.y-ref[1])<1)};return[r1(a[0]+ux*np),r1(a[1]+uy*np)];}
 const segTxt=I=>`${I.col?'기둥':'끝'}에서 ${I.m.toFixed(1)} m`;
+/* ⟂ 기준으로 편 선이 다른 선에서 끝나면: 편 방향 그대로 그 선과 만나는 점 (펜 밑 가장 가까운 점이 아니라) — 직각 유지 */
+function rayHit(a,b,q,p){const s=p.hl.find(h=>!h.h&&sDist(q,h)<.05);if(!s)return q;const d=[b[0]-a[0],b[1]-a[1]],o=s.pts[0],e=[s.pts[1][0]-o[0],s.pts[1][1]-o[1]],x=d[0]*e[1]-d[1]*e[0];if(Math.abs(x)<1e-9)return q;const t=((o[0]-a[0])*e[1]-(o[1]-a[1])*e[0])/x,h=[a[0]+d[0]*t,a[1]+d[1]*t];return Math.hypot(h[0]-q[0],h[1]-q[1])<12?h:q;}
 function polySegs(pts,st){const p=pg(),tol=SNAP,v=[pts[0],pts[pts.length-1]],segs=[];SEGE=null;   /* 한 획 = 무조건 한 직선 (시작점 → 펜 뗀 곳) */let[a,k0]=snapPt(v[0],p,tol);TRK=[];
-  for(let i=1;i<v.length;i++){const[pb,hor,ver]=polar(a,v[i],st),q=hor||ver?pb:v[i];let b=pb;   /* 사선은 펜 뗀 자리 그대로 기둥·끝을 찾음 (길이 맞추기 전) */
+  for(let i=1;i<v.length;i++){const[pb,hor,ver,u]=polar(a,v[i],st),q=hor||ver||u?pb:v[i];let b=pb;   /* 사선은 펜 뗀 자리 그대로 기둥·끝을 찾음 (길이 맞추기 전) */
     const nn=snapNode(q,p,tol)||snapNode(v[i],p,tol)||colBox(v[i],p),nb=nn||snapSeg(q,p,tol)||snapSeg(v[i],p,tol);   /* 긋는 동안은 안 붙음 — 끝이 기둥·끝점 바로 위면 그 점, 선 바로 위면 그 선에만 */
-    if(nb)b=p.type==='plan'&&hor?[nb[0],a[1]]:p.type==='plan'&&ver?[a[0],nb[1]]:nb;   /* 평면은 곧게 우선, 트러스 입면은 절점 잇기 우선 */
+    if(nb)b=p.type==='plan'&&hor?[nb[0],a[1]]:p.type==='plan'&&ver?[a[0],nb[1]]:u&&!nn?rayHit(a,pb,nb,p):nb;   /* 평면은 곧게 우선, 트러스 입면은 절점 잇기 우선 */
     else if(hor||ver)b=trackEnd(a,v[i],[pb,hor,ver],tol)||pb;   /* 가로·세로는 잡아 둔 기둥의 줄에 맞춤 · 사선은 부재 길이 0.1 m 그대로 */
-    if(Math.hypot(b[0]-a[0],b[1]-a[1])<18/V.z)continue;const sg=[a.map(r1),b.map(r1)],h=bow(pts);if(h)sg.push(Math.round(h/4)*4);sg.k0=k0;sg.nn=nn;sg.ax=hor?1:ver?0:null;segs.push(sg);a=b;}   /* [시작, 끝, 솟음?] */
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<18/V.z)continue;const sg=[a.map(r1),b.map(r1)],h=bow(pts);if(h)sg.push(Math.round(h/4)*4);sg.k0=k0;sg.nn=nn;sg.ax=hor?1:ver?0:null;sg.ua=u;segs.push(sg);a=b;}   /* [시작, 끝, 솟음?] */
   return segs;}
 /* 직각 맞춤 (평면의 곧은 부재): 거의 가로·세로로 그은 부재의 끝이 기둥·끝점에 붙는데 줄이 어긋나 있으면 (눈대중으로 그리면 늘 조금 어긋남)
    ① 시작점이 빈 곳·직각 부재 위면 시작점을 밀어 맞추고 ② 둘 다 끝점이면 한쪽 끝점을 거기 붙은 직각 부재를 따라 밀어 맞춤 (그 부재 길이만 조금 바뀜) — 못 맞추면 그은 대로 둠
    0.4 m · 15° 넘게 어긋난 것은 진짜 사선으로 보고 그대로 */
-function square(p,sg){const N=sg.nn;if(p.type!=='plan'||sg[2]||!N)return;const a=sg[0],at=(q,r)=>Math.abs(q[0]-r[0])<0.5&&Math.abs(q[1]-r[1])<0.5,
+function square(p,sg){const N=sg.nn;if(p.type!=='plan'||sg[2]||!N||sg.ua)return;const a=sg[0],at=(q,r)=>Math.abs(q[0]-r[0])<0.5&&Math.abs(q[1]-r[1])<0.5,
     j=sg.ax!=null?sg.ax:Math.abs(N[0]-a[0])<Math.abs(N[1]-a[1])?0:1,d=N[j]-a[j];   /* j = 같아야 하는 좌표 (세로 부재면 x) */
   if(Math.abs(d)<0.05||(sg.ax==null&&(Math.abs(d)>16||Math.abs(d)>Math.abs(N[1-j]-a[1-j])*0.27)))return;
   const ends=q=>{const o=[];p.hl.forEach(m=>m.pts.forEach((e,i)=>{if(at(e,q))o.push({m,e,f:m.pts[1-i]});}));return o;},along=m=>!m.h&&Math.abs(m.pts[0][1-j]-m.pts[1][1-j])<0.6,   /* j 쪽으로 뻗은 부재 = 끝을 밀어도 곧음 */
@@ -459,7 +465,7 @@ const grpTxt=L=>{const n={};L.forEach(([k,o])=>{const t=k==='cols'?'기둥':k===
 /* 함께 옮기기: 한 점이 다른 기둥·끝에 닿으면 거기에, 아니면 가로·세로 곧게 + 0.1 m 단위 · 밖에 남은 부재의 끝은 안 따라옴 */
 function grpMove(a,dl){const p=pg(),S=new Set(grp.it.map(x=>x[1])),oth=nodes({cols:p.cols.filter(c=>!S.has(c)),hl:p.hl.filter(s=>!S.has(s)),areas:p.areas.filter(s=>!S.has(s))}),gb=ghostPg();if(gb)oth.push(...nodes({cols:gb.cols,hl:[],areas:gb.areas}));let bd=SNAP,d=null;   /* 아래층 기둥에도 붙음 */
   a.org.forEach(([k,o])=>(k==='cols'?[[o.x,o.y]]:o.pts).forEach(q=>oth.forEach(n=>{const e=[n[0]-q[0],n[1]-q[1]],h=Math.hypot(e[0]-dl[0],e[1]-dl[1]);if(h<bd){bd=h;d=e;}})));
-  if(!d){const[b,h,v]=polar([0,0],dl);d=h||v?b:dl.map(x=>Math.round(x/4)*4);}grp.it.forEach(([k,o],i)=>{const O=a.org[i][1];if(k==='cols'){o.x=O.x;o.y=O.y;}else o.pts=O.pts.map(q=>q.slice());mvIt(k,o,d);});a.d=d;}
+  if(!d){const[b,h,v,u]=polar([0,0],dl);d=h||v||u?b:dl.map(x=>Math.round(x/4)*4);}grp.it.forEach(([k,o],i)=>{const O=a.org[i][1];if(k==='cols'){o.x=O.x;o.y=O.y;}else o.pts=O.pts.map(q=>q.slice());mvIt(k,o,d);});a.d=d;}
 function grpDraw(){if(!grp)return;const b=grpBox(),u=1/V.z;g.save();vT(g);g.lineCap='round';g.strokeStyle='rgba(28,126,214,.38)';
   grp.it.forEach(([k,o])=>{g.lineWidth=(k==='areas'?8:22)*u;g.beginPath();if(k==='cols')g.arc(o.x,o.y,15*u,0,7);else if(k==='hl')hlPath(g,o);else{o.pts.forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.closePath();}if(k==='cols')g.lineWidth=5*u;g.stroke();});
   g.strokeStyle='#1c7ed6';g.lineWidth=1.6*u;g.setLineDash([7*u,5*u]);g.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);g.restore();
@@ -592,7 +598,7 @@ function bgGesture(b,st,k){const m0=toW(...gPrev.m),m1=toW(...st.m);let da=st.n>
 cv.onpointerdown=e=>{if(edAt)commitEd(false);try{cv.setPointerCapture(e.pointerId);}catch(_){}const s=[e.offsetX,e.offsetY];
   if(e.pointerType==='touch'){if(act&&act.pen)return;touches.set(e.pointerId,s);gPrev=null;gRot=0;
     if(fingerDraw&&touches.size===1){act={id:e.pointerId,s,a:toW(...s),pts:[toW(...s)]};startAct();}else act=null;return;}
-  if(e.button>0)return;hov=null;trackHover(null);
+  if(e.button>0)return;hov=null;trackHover(null);if(uaPick)return uaSet(toW(...s));
   act={id:e.pointerId,pen:e.pointerType==='pen',s,a:toW(...s),pts:[toW(...s)]};touches.clear();startAct();};
 cv.oncontextmenu=e=>e.preventDefault();
 cv.onpointerleave=e=>{trackHover(null);if(hov){hov=null;draw();}};
@@ -656,7 +662,7 @@ cv.onpointermove=e=>{const s=[e.offsetX,e.offsetY];
     else if(tool==='area'){const o=pg().type==='plan'&&arQuad(act.pts);if(o){g.save();vT(g);arDraw(g,o,V.z);g.restore();lenLabel(arL(o).map(fmtM).join(' × ')+' m',...s);}guideDraw();}
     else if(tool==='mem'){g.lineWidth=3;g.globalAlpha=.25;path(penColor);g.globalAlpha=1;   /* 실제로 들어갈 곧은 선 + 길이 */
       const sg=polySegs(act.pts,act);g.strokeStyle=penColor;g.lineWidth=10;g.globalAlpha=.85;g.save();vT(g);g.lineWidth=10/V.z;g.beginPath();sg.forEach(q=>hlPath(g,{pts:q,h:q[2]}));g.stroke();g.restore();g.globalAlpha=1;
-      const l=sg[sg.length-1];if(l){g.fillStyle='#1c7ed6';sg.forEach(([a,b])=>[a,b].forEach(w=>{const c=S(w);g.fillRect(c[0]-3,c[1]-3,6,6);}));const da=Math.round(Math.atan2(Math.abs(l[1][1]-l[0][1]),Math.abs(l[1][0]-l[0][0]))*180/Math.PI);const lt=l[2]?`⌒ ${(sLen({pts:l,h:l[2]})/GRID).toFixed(1)} m`:`${lenM(l[0],l[1]).toFixed(1)} m${da%90?` · ${da}°`:''}`,E=act.pts[act.pts.length-1];lenLabel(lt,...w2s(E),1);if(act.slow)loupe(E,sg,s,lt);}guideDraw();}});};   /* 긋는 중 = 숫자 크게 · 천천히 = 돋보기 */
+      const l=sg[sg.length-1];if(l){g.fillStyle='#1c7ed6';sg.forEach(([a,b])=>[a,b].forEach(w=>{const c=S(w);g.fillRect(c[0]-3,c[1]-3,6,6);}));const da=Math.round(Math.atan2(Math.abs(l[1][1]-l[0][1]),Math.abs(l[1][0]-l[0][0]))*180/Math.PI);const lt=l[2]?`⌒ ${(sLen({pts:l,h:l[2]})/GRID).toFixed(1)} m`:`${lenM(l[0],l[1]).toFixed(1)} m${l.ua?` · ${l.ua} 기준`:da%90?` · ${da}°`:''}`,E=act.pts[act.pts.length-1];lenLabel(lt,...w2s(E),1);if(act.slow)loupe(E,sg,s,lt);}guideDraw();}});};   /* 긋는 중 = 숫자 크게 · 천천히 = 돋보기 */
 cv.onpointerup=cv.onpointercancel=e=>{if(touches.has(e.pointerId)){touches.delete(e.pointerId);gPrev=null;if(gRotOn&&touches.size<2){gRotOn=0;rotSnap();}if(!touches.size&&gBg){gBg=0;save();}}
   if(!act||act.id!==e.pointerId)return;const a=act;act=null;
   if(e.type==='pointercancel'){if(a.org)save();draw();return;}
@@ -736,11 +742,16 @@ $('leg').onchange=e=>{const t=e.target,id=t.dataset.ls||t.dataset.lk||t.dataset.
   if(t.dataset.ls!=null)k.spec=t.value.trim();else if(t.dataset.lk!=null)k.kind=t.value;else if(t.value)k.spec=t.value;t.blur();save();ui();};
 $('leg').onclick=e=>{const i=e.target.dataset&&e.target.dataset.le;if(i)penDlg(i);};
 $('bLeg').onclick=()=>{legOpen=!legOpen;ui();fit();};
+function uaSet(q){uaPick=0;const p=pg(),s=p.hl[hlAt(q,p,20/V.z)[0]];if(!s){uaBtn();return toast('부재를 못 찾았습니다 — ⟂ 기준 누르고 부재를 톡');}
+  const dx=s.pts[1][0]-s.pts[0][0],dy=s.pts[1][1]-s.pts[0][1],an=Math.atan2(dy,dx),q9=Math.PI/2,da=Math.round(Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI);UA=an-Math.round(an/q9)*q9;if(Math.abs(UA)<.009)UA=0;uaBtn();
+  toast(UA?`기준 = 그 부재 (${da}°) — 이 방향·직각으로 곧게 펴짐 (가로·세로도 그대로) · ⟂ 기준 다시 톡 = 끔`:'그 부재는 가로·세로입니다 — 기준 그대로');}
+function uaBtn(){const b=$('bUa');b.className=UA||uaPick?'on':'';b.textContent=UA?`⟂ 기준 ${Math.round(Math.atan2(Math.abs(Math.sin(UA)),Math.abs(Math.cos(UA)))*180/Math.PI)}°`:'⟂ 기준';}
 function setTool(t){tool=t;if(tool!=='sel')sel=null;ui();}
 $('tools').onclick=e=>{const b=e.target.closest('[data-tool]');if(b)setTool(b.dataset.tool);};
 $('bGrid').onclick=()=>{gridSnap=!gridSnap;try{localStorage.setItem('ds_field_grid',gridSnap?'1':'');}catch(e){}toast(gridSnap?'모눈 진하게 — 1칸 = 1 m (점은 늘 0.1 m 단위)':'모눈 흐리게 (점은 늘 0.1 m 단위)');ui();};
 $('site').oninput=e=>{D.site=e.target.value;save();};
-$('bUndo').onclick=()=>doUndo();$('bRot').onclick=()=>{const q=Math.PI/2;rotBy((Math.round(V.r/q)+1)*q-V.r,[cW/2,cH/2]);draw();};   /* ↻ = 화면 가운데를 축으로 시계방향 90° */
+$('bUndo').onclick=()=>doUndo();$('bUa').onclick=()=>{if(UA){UA=0;toast('기준 = 가로·세로 (원래대로)');}else{uaPick=!uaPick;if(uaPick)toast('기준으로 삼을 부재(사선 보 등)를 톡 하세요');}uaBtn();};   /* ⟂ 기준: 누르고 부재 톡 = 그 방향이 가로·세로 대신 / 다시 누름 = 끔 */
+$('bRot').onclick=()=>{const q=Math.PI/2;rotBy((Math.round(V.r/q)+1)*q-V.r,[cW/2,cH/2]);draw();};   /* ↻ = 화면 가운데를 축으로 시계방향 90° */
 $('bRedo').onclick=()=>doUndo(false);$('bFit').onclick=fit;$('bPgSet').onclick=()=>pagesDlg();$('bMenu').onclick=()=>menuDlg();
 $('bUp').onclick=()=>addFloor(true);$('bDn').onclick=()=>addFloor(false);$('bAxis').onclick=()=>axisDlg();
 
